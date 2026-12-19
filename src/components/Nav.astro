@@ -9,7 +9,6 @@ const navLinks = [
 ];
 
 const currentPath = Astro.url.pathname;
-const isHome = currentPath === '/' || currentPath === '/index.html';
 ---
 
 <header class="site-header">
@@ -21,7 +20,7 @@ const isHome = currentPath === '/' || currentPath === '/index.html';
       </svg>
       <div class="brand-text">
         <span class="brand-name">Grupo Castillo</span>
-        <span class="brand-sub">{isHome ? 'Firma de Ingeniería Digital' : 'Desarrollo Web & Ingeniería'}</span>
+        {currentPath !== '/' && currentPath !== '/index.html' && <span class="brand-sub">Desarrollo Web &amp; Ingeniería</span>}
       </div>
     </a>
     <button class="nav-toggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="main-nav">
