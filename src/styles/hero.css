@@ -131,11 +131,11 @@
   }
 
   .hero-metrics {
-    display: flex !important;
-    flex-direction: row !important;
-    justify-content: space-around !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    justify-content: stretch !important;
     align-items: center !important;
-    gap: 0.4rem !important;
+    gap: 0.85rem 0.4rem !important;
     padding: 0.85rem 0.5rem !important;
     background: rgba(12, 16, 25, 0.78) !important;
     backdrop-filter: blur(12px) !important;
@@ -148,11 +148,11 @@
 
   .hero-metrics > div {
     text-align: center;
-    flex: 1;
+    min-width: 0;
     padding: 0 0.25rem;
   }
 
-  .hero-metrics > div:not(:last-child) {
+  .hero-metrics > div:nth-child(odd) {
     border-right: 1px solid rgba(255, 255, 255, 0.08);
   }
 
