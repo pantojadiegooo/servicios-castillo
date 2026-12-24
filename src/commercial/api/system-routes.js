@@ -31,11 +31,11 @@ export const systemRoutes = [
   },
   {
     matches: (pathname, method) => pathname === '/api/auth/verify' && method === 'POST',
-    handle({ res, actorIp, body, sessionToken }) {
+    handle({ res, actorIp, body }) {
       const result = this.authService.verifyOtp(body.email, body.otp, actorIp);
 
       // Fijar cookie HttpOnly para máxima seguridad en navegadores
-      res.setHeader('Set-Cookie', `gc_session=${result.sessionToken}; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400`);
+      res.setHeader('Set-Cookie', `gc_session=${result.sessionToken}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=86400`);
       this.sendJson(res, 200, result);
       return;
     }
@@ -46,7 +46,7 @@ export const systemRoutes = [
       if (sessionToken) {
         this.authService.revokeSession(sessionToken);
       }
-      res.setHeader('Set-Cookie', 'gc_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');
+      res.setHeader('Set-Cookie', 'gc_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');
       this.sendJson(res, 200, { success: true, message: 'Sesión finalizada exitosamente' });
       return;
     }
