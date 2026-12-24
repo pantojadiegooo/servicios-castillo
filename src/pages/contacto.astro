@@ -295,7 +295,11 @@ const OFFICIAL_WHATSAPP_NUMBER = '529518096110';
                 necParam = parsed.necesidad;
               }
             }
-          } catch (e) {}
+          } catch {
+            paqParam = null;
+            necParam = null;
+            console.warn('No se pudo recuperar el diagnóstico. Completa el formulario manualmente.');
+          }
         }
         
         const tipoSelect = document.getElementById('tipo_proyecto') as HTMLSelectElement | null;

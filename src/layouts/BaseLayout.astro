@@ -87,7 +87,9 @@ const serializedJsonLd = JSON.stringify(jsonLd)
   var storedConsent = null;
   try {
     storedConsent = localStorage.getItem('gc_consent_state');
-  } catch(e) {}
+  } catch {
+    storedConsent = 'denied';
+  }
 
   if (storedConsent === 'granted') {
     gtag('consent', 'default', {

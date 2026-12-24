@@ -768,7 +768,9 @@ const OFFICIAL_WHATSAPP_NUMBER = '529518096110';
               necesidad: primary.necesidadParam,
               title: primary.title
             }));
-          } catch (e) {}
+          } catch {
+            console.warn('No se pudo guardar el diagnóstico. Usa el enlace de contacto para conservar tu selección.');
+          }
 
           // ENLACE A FORMULARIO DE CONTACTO PRELLENADO
           const contactUrl = '/contacto?paquete=' + encodeURIComponent(primary.paqueteParam) + '&necesidad=' + encodeURIComponent(primary.necesidadParam);

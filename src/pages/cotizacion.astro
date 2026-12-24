@@ -498,7 +498,9 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
               try {
                 const errData = await response.json();
                 if (errData && errData.message) errDetail = errData.message;
-              } catch (_) {}
+              } catch {
+                errDetail = 'No se pudo confirmar la aceptación. Verifica el estado de la cotización antes de volver a intentarlo.';
+              }
               showAcceptError(errDetail + ' Por favor verifica tus datos o contáctanos directamente a contacto@grupocastillo.lat.');
               if (btnAccept) {
                 btnAccept.disabled = false;

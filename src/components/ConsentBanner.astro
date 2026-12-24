@@ -152,7 +152,17 @@
       }
       try {
         localStorage.setItem('gc_consent_state', state);
-      } catch(e) {}
+      } catch {
+        // An older grant must not take precedence over a new refusal.
+        if (state === 'denied') {
+          try {
+            localStorage.removeItem('gc_consent_state');
+          } catch {
+            console.warn('No se pudo borrar la preferencia anterior. Revisa el almacenamiento del navegador.');
+          }
+        }
+        console.warn('La preferencia de privacidad solo se aplicará en esta página.');
+      }
       if (banner) {
         banner.style.display = 'none';
       }
@@ -162,10 +172,13 @@
     var stored = null;
     try {
       stored = localStorage.getItem('gc_consent_state');
-    } catch(e) {}
+    } catch {
+      stored = null;
+      console.warn('No se pudo consultar la preferencia de privacidad. Vuelve a elegirla.');
+    }
 
     // If no decision made yet, show banner
-    if (!stored && banner) {
+    if (stored !== 'granted' && stored !== 'denied' && banner) {
       banner.style.display = 'block';
     }
 
