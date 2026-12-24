@@ -143,6 +143,27 @@ export function validateNoStartRule(context) {
   };
 }
 
+const stageByState = new Map([
+  [PROJECT_STATES.DRAFT, 0],
+  [PROJECT_STATES.QUOTED, 0],
+  [PROJECT_STATES.ACCEPTED, 0],
+  [PROJECT_STATES.PAYMENT_PENDING, 0],
+  [PROJECT_STATES.ACTIVE, 0],
+  [PROJECT_STATES.PLANNING, 0],
+  [PROJECT_STATES.DEVELOPMENT, 1],
+  [PROJECT_STATES.AWAITING_CLIENT, 1],
+  [PROJECT_STATES.PROJECT_FROZEN, 1],
+  [PROJECT_STATES.REACTIVATION_PENDING, 1],
+  [PROJECT_STATES.QA, 2],
+  [PROJECT_STATES.PREDELIVERY, 3],
+  [PROJECT_STATES.BALANCE_PENDING, 3],
+  [PROJECT_STATES.DELIVERY_READY, 4],
+  [PROJECT_STATES.WARRANTY, 5],
+  [PROJECT_STATES.INCIDENT_OPEN, 5],
+  [PROJECT_STATES.COMPLETED, 5],
+  [PROJECT_STATES.PORTAL_EXPIRED, 5],
+]);
+
 /**
  * Obtiene la etapa del timeline visual ("seguimiento de paquete") para el portal.
  * @param {string} state
@@ -158,42 +179,7 @@ export function getPackageTrackingTimeline(state) {
     { key: 'warranty', name: 'Garantía' }
   ];
 
-  let currentStageIndex = 0;
-
-  switch (state) {
-    case PROJECT_STATES.DRAFT:
-    case PROJECT_STATES.QUOTED:
-    case PROJECT_STATES.ACCEPTED:
-    case PROJECT_STATES.PAYMENT_PENDING:
-    case PROJECT_STATES.ACTIVE:
-    case PROJECT_STATES.PLANNING:
-      currentStageIndex = 0;
-      break;
-    case PROJECT_STATES.DEVELOPMENT:
-    case PROJECT_STATES.AWAITING_CLIENT:
-    case PROJECT_STATES.PROJECT_FROZEN:
-    case PROJECT_STATES.REACTIVATION_PENDING:
-      currentStageIndex = 1;
-      break;
-    case PROJECT_STATES.QA:
-      currentStageIndex = 2;
-      break;
-    case PROJECT_STATES.PREDELIVERY:
-    case PROJECT_STATES.BALANCE_PENDING:
-      currentStageIndex = 3;
-      break;
-    case PROJECT_STATES.DELIVERY_READY:
-      currentStageIndex = 4;
-      break;
-    case PROJECT_STATES.WARRANTY:
-    case PROJECT_STATES.INCIDENT_OPEN:
-    case PROJECT_STATES.COMPLETED:
-    case PROJECT_STATES.PORTAL_EXPIRED:
-      currentStageIndex = 5;
-      break;
-    default:
-      currentStageIndex = 0;
-  }
+  const currentStageIndex = stageByState.get(state) ?? 0;
 
   const stages = STAGES.map((s, idx) => {
     let status = 'upcoming';

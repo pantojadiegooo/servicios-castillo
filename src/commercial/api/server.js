@@ -23,6 +23,21 @@ import { CommercialApiRouter } from './router.js';
 export function createCommercialServer(dbInstance = null, options = {}) {
   const db = dbInstance || getDatabase();
 
+  const services = createServices(db, options);
+  const router = new CommercialApiRouter(services);
+  const server = createServer((req, res) => {
+    const chunks = [];
+    req.on('data', chunk => chunks.push(chunk));
+    req.on('end', () => {
+      const rawBody = Buffer.concat(chunks).toString('utf-8');
+      router.handleRequest(req, res, rawBody);
+    });
+  });
+
+  return { server, router, services };
+}
+
+function createServices(db, options) {
   const auditService = new AuditService(db);
   const authService = new AuthService(db, auditService);
   const quotationService = new QuotationService(db, auditService);
@@ -34,7 +49,9 @@ export function createCommercialServer(dbInstance = null, options = {}) {
   const ticketService = new TicketService(db, auditService, projectService);
   const documentService = new DocumentService(db, auditService, options.storageDir || process.env.STORAGE_DIR);
 
-  const router = new CommercialApiRouter({
+  return {
+    db,
+    auditService,
     authService,
     quotationService,
     contractService,
@@ -43,35 +60,7 @@ export function createCommercialServer(dbInstance = null, options = {}) {
     preDeliveryService,
     deliveryService,
     ticketService,
-    documentService,
-    auditService
-  });
-
-  const server = createServer((req, res) => {
-    const chunks = [];
-    req.on('data', chunk => chunks.push(chunk));
-    req.on('end', () => {
-      const rawBody = Buffer.concat(chunks).toString('utf-8');
-      router.handleRequest(req, res, rawBody);
-    });
-  });
-
-  return {
-    server,
-    router,
-    services: {
-      db,
-      auditService,
-      authService,
-      quotationService,
-      contractService,
-      projectService,
-      paymentService,
-      preDeliveryService,
-      deliveryService,
-      ticketService,
-      documentService
-    }
+    documentService
   };
 }
 
