@@ -21,6 +21,25 @@ test('Pagos & Webhooks — Stripe HMAC, Idempotencia, SPEI y Chargebacks', () =>
     mpWebhookSecret: mpWebhookSecret
   });
 
+  seedBankTransfer(db);
+  confirmBankTransfer(paymentService);
+
+  const { stripeEvent, rawBody, signatureHeader, timestamp } = signStripePayment(db, webhookSecret);
+
+  assertStripeProcessing(paymentService, stripeEvent, rawBody, signatureHeader);
+
+  assertChargeback(db, paymentService, webhookSecret, timestamp);
+
+  const { mpDataId, mpRequestId, mpTs, mpSignatureHeader, mpPayload } = signMercadoPagoPayment(db, mpWebhookSecret);
+
+  assertMercadoPagoProcessing(db, paymentService, mpDataId, mpRequestId, mpSignatureHeader, mpPayload);
+
+  assertInvalidSignatures(paymentService, mpWebhookSecret, mpPayload, mpDataId, mpRequestId, mpTs);
+
+  assertInvalidCurrency(paymentService, mpWebhookSecret, mpRequestId, mpTs);
+});
+
+function seedBankTransfer(db) {
   // Crear proyecto y orden de pago
   db.prepare(`
     INSERT INTO clients (id, business_name, contact_name, contact_email)
@@ -45,7 +64,9 @@ test('Pagos & Webhooks — Stripe HMAC, Idempotencia, SPEI y Chargebacks', () =>
       payment_method, status
     ) VALUES ('pay_order_1', 'GC-Q-2026-000300', 'ANTICIPO_50', 6250, 1000, 7250, 'TRANSFERENCIA_SPEI', 'PENDING')
   `).run();
+}
 
+function confirmBankTransfer(paymentService) {
   // 1. Transferencia SPEI -> Comprobante -> PENDING_VERIFICATION
   const receiptRes = paymentService.submitBankTransferReceipt(
     'pay_order_1',
@@ -67,7 +88,9 @@ test('Pagos & Webhooks — Stripe HMAC, Idempotencia, SPEI y Chargebacks', () =>
   assert.equal(summary.totalPaid, 7250);
   assert.equal(summary.totalPendingVerification, 0);
   assert.equal(summary.remainingBalance, 7250);
+}
 
+function signStripePayment(db, webhookSecret) {
   // 3. Webhook de Stripe: Preparar payload firmado con HMAC
   const stripeEvent = {
     id: 'evt_stripe_test_999',
@@ -98,13 +121,16 @@ test('Pagos & Webhooks — Stripe HMAC, Idempotencia, SPEI y Chargebacks', () =>
     .update(`${timestamp}.${rawBody}`)
     .digest('hex');
   const signatureHeader = `t=${timestamp},v1=${signatureHash}`;
+  return { stripeEvent, rawBody, signatureHeader, timestamp };
+}
 
+function assertStripeProcessing(paymentService, stripeEvent, rawBody, signatureHeader) {
   // 4. Procesar Webhook exitoso
   const webhookRes = paymentService.processStripeWebhook(stripeEvent, rawBody, signatureHeader);
   assert.equal(webhookRes.success, true);
   assert.equal(webhookRes.processedEvent, 'checkout.session.completed');
 
-  summary = paymentService.getProjectFinancialSummary('GC-Q-2026-000300');
+  const summary = paymentService.getProjectFinancialSummary('GC-Q-2026-000300');
   assert.equal(summary.totalPaid, 14500);
   assert.equal(summary.remainingBalance, 0);
   assert.equal(summary.isFullyPaid, true);
@@ -118,7 +144,9 @@ test('Pagos & Webhooks — Stripe HMAC, Idempotencia, SPEI y Chargebacks', () =>
   assert.throws(() => {
     paymentService.processStripeWebhook(stripeEvent, rawBody, 't=12345,v1=tampered_signature');
   }, /Firma de webhook de Stripe inválida/);
+}
 
+function assertChargeback(db, paymentService, webhookSecret, timestamp) {
   // 7. Manejo de Disputa / Chargeback sin borrar historial
   const disputeEvent = {
     id: 'evt_stripe_dispute_1',
@@ -139,7 +167,9 @@ test('Pagos & Webhooks — Stripe HMAC, Idempotencia, SPEI y Chargebacks', () =>
 
   const disputedPayment = db.prepare("SELECT * FROM payments WHERE id = 'pay_order_2'").get();
   assert.equal(disputedPayment.status, 'CHARGEBACK_DISPUTE');
+}
 
+function signMercadoPagoPayment(db, mpWebhookSecret) {
   // ==========================================================================
   // 8. PRUEBAS OFICIALES DE MERCADO PAGO WEBHOOK (x-signature)
   // ==========================================================================
@@ -164,7 +194,10 @@ test('Pagos & Webhooks — Stripe HMAC, Idempotencia, SPEI y Chargebacks', () =>
     data: { id: mpDataId, status: 'approved', currency_id: 'MXN' },
     metadata: { payment_id: 'pay_order_mp_1' }
   };
+  return { mpDataId, mpRequestId, mpTs, mpSignatureHeader, mpPayload };
+}
 
+function assertMercadoPagoProcessing(db, paymentService, mpDataId, mpRequestId, mpSignatureHeader, mpPayload) {
   // 8.1. Webhook válido de Mercado Pago
   const mpRes = paymentService.processMercadoPagoWebhook({
     payload: mpPayload,
@@ -187,7 +220,9 @@ test('Pagos & Webhooks — Stripe HMAC, Idempotencia, SPEI y Chargebacks', () =>
   });
   assert.equal(mpIdempotentRes.success, true);
   assert.ok(mpIdempotentRes.message.includes('Idempotencia'));
+}
 
+function assertInvalidSignatures(paymentService, mpWebhookSecret, mpPayload, mpDataId, mpRequestId, mpTs) {
   // 8.3. Firma inválida de Mercado Pago
   assert.throws(() => {
     paymentService.processMercadoPagoWebhook({
@@ -210,7 +245,9 @@ test('Pagos & Webhooks — Stripe HMAC, Idempotencia, SPEI y Chargebacks', () =>
       xSignatureHeader: `ts=${oldTs},v1=${oldHash}`
     });
   }, /Firma de webhook de Mercado Pago inválida/);
+}
 
+function assertInvalidCurrency(paymentService, mpWebhookSecret, mpRequestId, mpTs) {
   // 8.5. Moneda inválida en Mercado Pago
   const mpInvalidCurrencyPayload = {
     action: 'payment.created',
@@ -228,4 +265,4 @@ test('Pagos & Webhooks — Stripe HMAC, Idempotencia, SPEI y Chargebacks', () =>
       xSignatureHeader: `ts=${mpTs},v1=${mpHash2}`
     });
   }, /Moneda de pago inválida/);
-});
+}

@@ -29,17 +29,7 @@ test('Máquina de Estados — Verificación de los 22 estados', () => {
   assert.ok(PROJECT_STATES.AWAITING_CLIENT);
   assert.ok(PROJECT_STATES.PROJECT_FROZEN);
   assert.ok(PROJECT_STATES.REACTIVATION_PENDING);
-  assert.ok(PROJECT_STATES.PREDELIVERY);
-  assert.ok(PROJECT_STATES.BALANCE_PENDING);
-  assert.ok(PROJECT_STATES.DELIVERY_READY);
-  assert.ok(PROJECT_STATES.WARRANTY);
-  assert.ok(PROJECT_STATES.INCIDENT_OPEN);
-  assert.ok(PROJECT_STATES.COMPLETED);
-  assert.ok(PROJECT_STATES.PORTAL_EXPIRED);
-  assert.ok(PROJECT_STATES.CANCELLED);
-  assert.ok(PROJECT_STATES.REFUND_REVIEW);
-  assert.ok(PROJECT_STATES.REFUND_APPROVED);
-  assert.ok(PROJECT_STATES.REFUNDED);
+  assertDeliveryAndRefundStates();
 });
 
 test('Máquina de Estados — Traducción comercial transparente', () => {
@@ -50,20 +40,8 @@ test('Máquina de Estados — Traducción comercial transparente', () => {
 });
 
 test('Máquina de Estados — Transiciones legales e ilegales', () => {
-  // Transiciones válidas
-  assert.equal(isTransitionAllowed(PROJECT_STATES.DRAFT, PROJECT_STATES.QUOTED), true);
-  assert.equal(isTransitionAllowed(PROJECT_STATES.QUOTED, PROJECT_STATES.ACCEPTED), true);
-  assert.equal(isTransitionAllowed(PROJECT_STATES.ACCEPTED, PROJECT_STATES.PAYMENT_PENDING), true);
-  assert.equal(isTransitionAllowed(PROJECT_STATES.PAYMENT_PENDING, PROJECT_STATES.ACTIVE), true);
-  assert.equal(isTransitionAllowed(PROJECT_STATES.ACTIVE, PROJECT_STATES.PLANNING), true);
-  assert.equal(isTransitionAllowed(PROJECT_STATES.PLANNING, PROJECT_STATES.DEVELOPMENT), true);
-  assert.equal(isTransitionAllowed(PROJECT_STATES.DEVELOPMENT, PROJECT_STATES.QA), true);
-  assert.equal(isTransitionAllowed(PROJECT_STATES.QA, PROJECT_STATES.PREDELIVERY), true);
-  assert.equal(isTransitionAllowed(PROJECT_STATES.PREDELIVERY, PROJECT_STATES.BALANCE_PENDING), true);
-  assert.equal(isTransitionAllowed(PROJECT_STATES.BALANCE_PENDING, PROJECT_STATES.DELIVERY_READY), true);
-  assert.equal(isTransitionAllowed(PROJECT_STATES.DELIVERY_READY, PROJECT_STATES.WARRANTY), true);
-  assert.equal(isTransitionAllowed(PROJECT_STATES.WARRANTY, PROJECT_STATES.COMPLETED), true);
-  assert.equal(isTransitionAllowed(PROJECT_STATES.COMPLETED, PROJECT_STATES.PORTAL_EXPIRED), true);
+  assertEarlyTransitions();
+  assertDeliveryTransitions();
 
   // Transiciones ilegales
   assert.equal(isTransitionAllowed(PROJECT_STATES.DRAFT, PROJECT_STATES.ACTIVE), false);
@@ -92,17 +70,7 @@ test('Máquina de Estados — Regla NO START (Validación server-side)', () => {
   assert.equal(resNoPay.canStart, false);
   assert.ok(resNoPay.missingConditions.some(c => c.includes('pago inicial')));
 
-  // Caso 3: Falta contrato
-  const noContractContext = { ...validContext, isContractAccepted: false };
-  const resNoContract = validateNoStartRule(noContractContext);
-  assert.equal(resNoContract.canStart, false);
-  assert.ok(resNoContract.missingConditions.some(c => c.includes('contrato')));
-
-  // Caso 4: Falta ingeniero asignado
-  const noEngContext = { ...validContext, assignedEngineerId: null };
-  const resNoEng = validateNoStartRule(noEngContext);
-  assert.equal(resNoEng.canStart, false);
-  assert.ok(resNoEng.missingConditions.some(c => c.includes('ingeniero')));
+  assertMissingContractOrEngineer(validContext);
 });
 
 test('Máquina de Estados — Timeline de seguimiento de paquete', () => {
@@ -122,3 +90,51 @@ test('Máquina de Estados — Timeline de seguimiento de paquete', () => {
   assert.equal(tlWarranty.stages[4].status, 'completed');
   assert.equal(tlWarranty.stages[5].status, 'current');
 });
+
+function assertDeliveryAndRefundStates() {
+  assert.ok(PROJECT_STATES.PREDELIVERY);
+  assert.ok(PROJECT_STATES.BALANCE_PENDING);
+  assert.ok(PROJECT_STATES.DELIVERY_READY);
+  assert.ok(PROJECT_STATES.WARRANTY);
+  assert.ok(PROJECT_STATES.INCIDENT_OPEN);
+  assert.ok(PROJECT_STATES.COMPLETED);
+  assert.ok(PROJECT_STATES.PORTAL_EXPIRED);
+  assert.ok(PROJECT_STATES.CANCELLED);
+  assert.ok(PROJECT_STATES.REFUND_REVIEW);
+  assert.ok(PROJECT_STATES.REFUND_APPROVED);
+  assert.ok(PROJECT_STATES.REFUNDED);
+}
+
+function assertEarlyTransitions() {
+  // Transiciones válidas
+  assert.equal(isTransitionAllowed(PROJECT_STATES.DRAFT, PROJECT_STATES.QUOTED), true);
+  assert.equal(isTransitionAllowed(PROJECT_STATES.QUOTED, PROJECT_STATES.ACCEPTED), true);
+  assert.equal(isTransitionAllowed(PROJECT_STATES.ACCEPTED, PROJECT_STATES.PAYMENT_PENDING), true);
+  assert.equal(isTransitionAllowed(PROJECT_STATES.PAYMENT_PENDING, PROJECT_STATES.ACTIVE), true);
+  assert.equal(isTransitionAllowed(PROJECT_STATES.ACTIVE, PROJECT_STATES.PLANNING), true);
+  assert.equal(isTransitionAllowed(PROJECT_STATES.PLANNING, PROJECT_STATES.DEVELOPMENT), true);
+}
+
+function assertDeliveryTransitions() {
+  assert.equal(isTransitionAllowed(PROJECT_STATES.DEVELOPMENT, PROJECT_STATES.QA), true);
+  assert.equal(isTransitionAllowed(PROJECT_STATES.QA, PROJECT_STATES.PREDELIVERY), true);
+  assert.equal(isTransitionAllowed(PROJECT_STATES.PREDELIVERY, PROJECT_STATES.BALANCE_PENDING), true);
+  assert.equal(isTransitionAllowed(PROJECT_STATES.BALANCE_PENDING, PROJECT_STATES.DELIVERY_READY), true);
+  assert.equal(isTransitionAllowed(PROJECT_STATES.DELIVERY_READY, PROJECT_STATES.WARRANTY), true);
+  assert.equal(isTransitionAllowed(PROJECT_STATES.WARRANTY, PROJECT_STATES.COMPLETED), true);
+  assert.equal(isTransitionAllowed(PROJECT_STATES.COMPLETED, PROJECT_STATES.PORTAL_EXPIRED), true);
+}
+
+function assertMissingContractOrEngineer(validContext) {
+  // Caso 3: Falta contrato
+  const noContractContext = { ...validContext, isContractAccepted: false };
+  const resNoContract = validateNoStartRule(noContractContext);
+  assert.equal(resNoContract.canStart, false);
+  assert.ok(resNoContract.missingConditions.some(c => c.includes('contrato')));
+
+  // Caso 4: Falta ingeniero asignado
+  const noEngContext = { ...validContext, assignedEngineerId: null };
+  const resNoEng = validateNoStartRule(noEngContext);
+  assert.equal(resNoEng.canStart, false);
+  assert.ok(resNoEng.missingConditions.some(c => c.includes('ingeniero')));
+}

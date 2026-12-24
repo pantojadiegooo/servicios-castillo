@@ -22,10 +22,30 @@ test('Render Persistent Disk — Simulación de reinicio de contenedor con DB_PA
     rmSync(testDisk, { recursive: true, force: true });
   }
 
+  const stored = persistAndClose(dbPath, storageDir);
+
+  // 3. Segundo arranque: Apertura sobre el disco persistente sin pérdida de datos
+  const db = createDatabase(dbPath);
+  const audit = new AuditService(db);
+  const docService = new DocumentService(db, audit, storageDir);
+
+  const projectRow = db.prepare('SELECT * FROM projects WHERE id = ?').get('GC-Q-2026-000999');
+  assert.equal(projectRow.name, 'Render Disk Test');
+
+  const readDoc = docService.readDocument(stored.docId);
+  assert.equal(readDoc.sha256Hash, stored.sha256Hash);
+  assert.equal(readDoc.buffer.toString('utf-8'), '%PDF-1.4 Render Persistent Disk Content Verification');
+
+  // Limpieza
+  db.close();
+  rmSync(testDisk, { recursive: true, force: true });
+});
+
+function persistAndClose(dbPath, storageDir) {
   // 1. Primer arranque: Creación automática de directorios y esquema DDL
-  let db = createDatabase(dbPath);
-  let audit = new AuditService(db);
-  let docService = new DocumentService(db, audit, storageDir);
+  const db = createDatabase(dbPath);
+  const audit = new AuditService(db);
+  const docService = new DocumentService(db, audit, storageDir);
 
   db.prepare(`
     INSERT INTO clients (id, business_name, contact_name, contact_email)
@@ -51,20 +71,5 @@ test('Render Persistent Disk — Simulación de reinicio de contenedor con DB_PA
 
   // 2. Simular reinicio de contenedor de Render (cierre de proceso y reapertura)
   db.close();
-
-  // 3. Segundo arranque: Apertura sobre el disco persistente sin pérdida de datos
-  db = createDatabase(dbPath);
-  audit = new AuditService(db);
-  docService = new DocumentService(db, audit, storageDir);
-
-  const projectRow = db.prepare('SELECT * FROM projects WHERE id = ?').get('GC-Q-2026-000999');
-  assert.equal(projectRow.name, 'Render Disk Test');
-
-  const readDoc = docService.readDocument(stored.docId);
-  assert.equal(readDoc.sha256Hash, stored.sha256Hash);
-  assert.equal(readDoc.buffer.toString('utf-8'), '%PDF-1.4 Render Persistent Disk Content Verification');
-
-  // Limpieza
-  db.close();
-  rmSync(testDisk, { recursive: true, force: true });
-});
+  return stored;
+}

@@ -28,17 +28,37 @@ import { MILESTONE_STATUS } from '../../src/commercial/core/progress-calculator.
 import { ROLES } from '../../src/commercial/core/roles.js';
 
 test('E2E Lifecycle — Flujo comercial integral de 21 estados', () => {
-  const db = createDatabase(':memory:');
-  const auditService = new AuditService(db);
-  const quotationService = new QuotationService(db, auditService);
-  const contractService = new ContractService(db, auditService);
-  const projectService = new ProjectService(db, auditService);
-  const paymentService = new PaymentService(db, auditService);
-  const preDeliveryService = new PreDeliveryService(db, auditService, projectService);
-  const deliveryService = new DeliveryService(db, auditService, projectService);
-  const ticketService = new TicketService(db, auditService, projectService);
-  const documentService = new DocumentService(db, auditService);
+  const { auditService, quotationService, contractService, projectService, paymentService,
+    preDeliveryService, deliveryService, ticketService, documentService } = createServices();
+  const projectId = issueQuotation(quotationService);
 
+  signAgreement(projectId, quotationService, contractService);
+
+  activateAfterDeposit(projectId, projectService, paymentService);
+
+  startDevelopment(projectId, projectService);
+
+  const project = completeInitialMilestones(projectId, projectService);
+
+  enterQualityReview(projectId, projectService, project);
+
+  approvePreview(projectId, preDeliveryService);
+
+  settleBalance(projectId, projectService, paymentService);
+
+  acceptDelivery(projectId, deliveryService);
+
+  resolveCriticalTicket(projectId, ticketService, projectService);
+
+  // 16. COMPLETAR PROYECTO (WARRANTY -> COMPLETED -> PROGRAMAR PORTAL_EXPIRED T+15 Días)
+  const completeRes = deliveryService.completeProject(projectId, 'usr_admin_01');
+  assert.equal(completeRes.state, PROJECT_STATES.COMPLETED);
+  assert.ok(completeRes.portalExpiresAt);
+
+  assertRecords(projectId, documentService, auditService);
+});
+
+function issueQuotation(quotationService) {
   // 1. LEAD & EMISIÓN DE COTIZACIÓN (GC-Q-YYYY-XXXXXX, DRAFT -> QUOTED, Vigencia 15 días)
   const quote = quotationService.createQuotation({
     businessName: 'Alpha Tech Group S.A.',
@@ -57,7 +77,10 @@ test('E2E Lifecycle — Flujo comercial integral de 21 estados', () => {
   assert.equal(quote.state, PROJECT_STATES.QUOTED);
   assert.equal(quote.financial.subtotal, 12500);
   assert.equal(quote.financial.total, 14500);
+  return projectId;
+}
 
+function signAgreement(projectId, quotationService, contractService) {
   // 2. ACEPTACIÓN DE COTIZACIÓN POR EL CLIENTE (QUOTED -> ACCEPTED -> PAYMENT_PENDING)
   const acceptRes = quotationService.acceptQuotation(projectId, {
     acceptedByName: 'Roberto Silva',
@@ -76,7 +99,9 @@ test('E2E Lifecycle — Flujo comercial integral de 21 estados', () => {
   });
   assert.equal(signContractRes.success, true);
   assert.ok(signContractRes.contractHashSha256);
+}
 
+function activateAfterDeposit(projectId, projectService, paymentService) {
   // 4. PAGO DE ANTICIPO 50% ($7,250 MXN) Y VERIFICACIÓN ADMINISTRATIVA
   let project = projectService.getProjectById(projectId);
   const depositPayment = project.payments.find(p => p.concept === 'ANTICIPO_50');
@@ -94,7 +119,9 @@ test('E2E Lifecycle — Flujo comercial integral de 21 estados', () => {
     '2026-09-30'
   );
   assert.equal(activateRes.state, PROJECT_STATES.ACTIVE);
+}
 
+function startDevelopment(projectId, projectService) {
   // 6. FASES DE INGENIERÍA: ACTIVE -> PLANNING -> DEVELOPMENT (Autorizadas por Administración)
   projectService.transitionState(
     projectId,
@@ -109,9 +136,11 @@ test('E2E Lifecycle — Flujo comercial integral de 21 estados', () => {
     { userId: 'usr_admin_01', role: ROLES.ADMINISTRACION },
     'Layout y tokens base aprobados. Iniciando construcción de componentes.'
   );
+}
 
+function completeInitialMilestones(projectId, projectService) {
   // 7. AVANCE DE HITOS H1 Y H2 (PROGRESO DERIVADO = 60%)
-  project = projectService.getProjectById(projectId);
+  let project = projectService.getProjectById(projectId);
   const h1 = project.milestones.find(m => m.code === 'H1');
   const h2 = project.milestones.find(m => m.code === 'H2');
 
@@ -120,7 +149,10 @@ test('E2E Lifecycle — Flujo comercial integral de 21 estados', () => {
 
   project = projectService.getProjectById(projectId);
   assert.equal(project.progress.progressPercentage, 60);
+  return project;
+}
 
+function enterQualityReview(projectId, projectService, project) {
   // 8. QA Y CERTIFICACIÓN CASTLE GATE (DEVELOPMENT -> QA)
   const h3 = project.milestones.find(m => m.code === 'H3');
   const h4 = project.milestones.find(m => m.code === 'H4');
@@ -133,7 +165,9 @@ test('E2E Lifecycle — Flujo comercial integral de 21 estados', () => {
     { userId: 'usr_admin_01', role: ROLES.ADMINISTRACION },
     'Ejecución de suite Castle Gate CQS v1.1.'
   );
+}
 
+function approvePreview(projectId, preDeliveryService) {
   // 9. PUBLICACIÓN DE PREENTREGA EN STAGING Y AUTORIZACIÓN (QA -> PREDELIVERY)
   const pdRes = preDeliveryService.publishPreDelivery({
     projectId,
@@ -149,9 +183,11 @@ test('E2E Lifecycle — Flujo comercial integral de 21 estados', () => {
   // 10. APROBACIÓN DE PREENTREGA POR EL CLIENTE (PREDELIVERY -> BALANCE_PENDING)
   const pdApproveRes = preDeliveryService.approvePreDelivery(projectId, 'roberto@alphatech.com');
   assert.equal(pdApproveRes.state, PROJECT_STATES.BALANCE_PENDING);
+}
 
+function settleBalance(projectId, projectService, paymentService) {
   // 11. LIQUIDACIÓN DEL 50% FINIQUITO ($7,250 MXN)
-  project = projectService.getProjectById(projectId);
+  const project = projectService.getProjectById(projectId);
   const finiquitoPayment = project.payments.find(p => p.concept === 'FINIQUITO_50');
   assert.ok(finiquitoPayment);
   assert.equal(finiquitoPayment.total_mxn, 7250);
@@ -162,7 +198,9 @@ test('E2E Lifecycle — Flujo comercial integral de 21 estados', () => {
   const finSummary = paymentService.getProjectFinancialSummary(projectId);
   assert.equal(finSummary.isFullyPaid, true);
   assert.equal(finSummary.remainingBalance, 0);
+}
 
+function acceptDelivery(projectId, deliveryService) {
   // 12. AUTORIZACIÓN DE ENTREGA (BALANCE_PENDING -> DELIVERY_READY)
   const delivAuthRes = deliveryService.authorizeDelivery(projectId, 'usr_admin_01');
   assert.equal(delivAuthRes.state, PROJECT_STATES.DELIVERY_READY);
@@ -171,7 +209,9 @@ test('E2E Lifecycle — Flujo comercial integral de 21 estados', () => {
   const confirmRecRes = deliveryService.confirmReceiptAndStartWarranty(projectId, 'roberto@alphatech.com');
   assert.equal(confirmRecRes.state, PROJECT_STATES.WARRANTY);
   assert.ok(confirmRecRes.warrantyEndDate);
+}
 
+function resolveCriticalTicket(projectId, ticketService, projectService) {
   // 14. APERTURA DE TICKET CRÍTICO S1 (WARRANTY -> INCIDENT_OPEN)
   const tkt = ticketService.createTicket({
     projectId,
@@ -180,7 +220,7 @@ test('E2E Lifecycle — Flujo comercial integral de 21 estados', () => {
     severity: 'S1',
     actor: { userId: 'roberto@alphatech.com', name: 'Roberto Silva', role: ROLES.CLIENTE }
   });
-  project = projectService.getProjectById(projectId);
+  let project = projectService.getProjectById(projectId);
   assert.equal(project.state, PROJECT_STATES.INCIDENT_OPEN);
 
   // 15. RESOLUCIÓN DE TICKET POR INGENIERÍA Y CIERRE CONFIRMADO POR EL CLIENTE (INCIDENT_OPEN -> WARRANTY)
@@ -189,12 +229,9 @@ test('E2E Lifecycle — Flujo comercial integral de 21 estados', () => {
   assert.equal(project.state, PROJECT_STATES.WARRANTY);
 
   ticketService.confirmTicketResolvedClient(tkt.ticketId, 'roberto@alphatech.com');
+}
 
-  // 16. COMPLETAR PROYECTO (WARRANTY -> COMPLETED -> PROGRAMAR PORTAL_EXPIRED T+15 Días)
-  const completeRes = deliveryService.completeProject(projectId, 'usr_admin_01');
-  assert.equal(completeRes.state, PROJECT_STATES.COMPLETED);
-  assert.ok(completeRes.portalExpiresAt);
-
+function assertRecords(projectId, documentService, auditService) {
   // 17. VERIFICACIÓN DE EXPEDIENTE DOCUMENTAL Y BITÁCORA DE AUDITORÍA
   documentService.storeDocument({
     projectId,
@@ -213,4 +250,20 @@ test('E2E Lifecycle — Flujo comercial integral de 21 estados', () => {
   const auditEvents = auditService.getProjectAuditTrail(projectId);
   assert.ok(auditEvents.length >= 10);
   assert.ok(auditEvents.every(e => e.id.startsWith('GC-E-2026-')));
-});
+}
+
+function createServices() {
+  const db = createDatabase(':memory:');
+  const auditService = new AuditService(db);
+  const quotationService = new QuotationService(db, auditService);
+  const contractService = new ContractService(db, auditService);
+  const projectService = new ProjectService(db, auditService);
+  const paymentService = new PaymentService(db, auditService);
+  const preDeliveryService = new PreDeliveryService(db, auditService, projectService);
+  const deliveryService = new DeliveryService(db, auditService, projectService);
+  const ticketService = new TicketService(db, auditService, projectService);
+  const documentService = new DocumentService(db, auditService);
+
+  return { auditService, quotationService, contractService, projectService, paymentService,
+    preDeliveryService, deliveryService, ticketService, documentService };
+}
