@@ -6,7 +6,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { createDatabase } from '../../src/commercial/db/database.js';
 import { AuditService } from '../../src/commercial/services/audit.service.js';
 import { PaymentService } from '../../src/commercial/services/payment.service.js';
@@ -14,8 +14,8 @@ import { PaymentService } from '../../src/commercial/services/payment.service.js
 test('Pagos & Webhooks — Stripe HMAC, Idempotencia, SPEI y Chargebacks', () => {
   const db = createDatabase(':memory:');
   const auditService = new AuditService(db);
-  const webhookSecret = 'whsec_test_secret_castillo_123';
-  const mpWebhookSecret = 'mp_test_secret_castillo_456';
+  const webhookSecret = randomBytes(32).toString('hex');
+  const mpWebhookSecret = randomBytes(32).toString('hex');
   const paymentService = new PaymentService(db, auditService, {
     stripeWebhookSecret: webhookSecret,
     mpWebhookSecret: mpWebhookSecret

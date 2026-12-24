@@ -78,8 +78,11 @@ test('all custom links are mandatory when running in test mode', () => {
 });
 
 test('rejects unsafe or noncanonical payment destinations without echoing their values', () => {
+  const downgraded = new URL('https://buy.stripe.com/fixture');
+  downgraded.protocol = 'http:';
+  assert.equal(downgraded.protocol, 'http:');
   for (const url of [
-    'javascript:alert(1)', 'http://buy.stripe.com/fixture',
+    'javascript:alert(1)', downgraded.href,
     'https://buy.stripe.com.evil.example/fixture', 'https://evil.example/fixture',
     'https://secret@buy.stripe.com/fixture', 'https://buy.stripe.com:443/fixture',
     'https://buy.stripe.com/fixture?redirect=evil', 'https://buy.stripe.com/fixture#extra',

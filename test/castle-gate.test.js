@@ -1,4 +1,7 @@
-import { describe, it } from 'node:test';
+import { randomBytes } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { evaluateCodeQuality } from '../src/castle-gate/controls/code-quality.js';
+import { after, describe, it } from 'node:test';
 import assert from 'node:assert';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -8,8 +11,29 @@ import { runCastleGate } from '../src/castle-gate/engine.js';
 import { verifyCertificate, generateValidationId } from '../src/castle-gate/certificate.js';
 
 describe('Castle Gate Engine — CQS v1.1 Verification Suite', () => {
-  const passDir = path.resolve('test/fixtures/pass-project');
-  const failDir = path.resolve('test/fixtures/fail-project');
+  const root = fs.mkdtempSync(path.join(tmpdir(), 'castle-probes-'));
+  after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const passDir = path.join(root, 'pass');
+  const failDir = path.join(root, 'fail');
+  fs.cpSync('test/fixtures/pass-project', passDir, { recursive: true });
+  fs.cpSync('test/fixtures/fail-project', failDir, { recursive: true });
+  fs.mkdirSync(path.join(failDir, 'src'), { recursive: true });
+  const fakeId = 'AKIA' + randomBytes(8).toString('hex').toUpperCase();
+  const connection = new URL('postgres://db.invalid:5432/test');
+  connection.username = 'mock';
+  connection.password = randomBytes(16).toString('hex');
+  fs.writeFileSync(path.join(failDir, 'src/config.js'),
+    'export const fixture = ' + JSON.stringify({ fakeId, databaseUri: connection.href }) + ';');
+
+  it('checks ESM syntax without executing project JavaScript', () => {
+    const syntax = path.join(root, 'syntax');
+    fs.mkdirSync(syntax);
+    const file = path.join(syntax, 'example.mjs');
+    fs.writeFileSync(file, 'export const valid = true; throw Error("not executed");');
+    assert.equal(evaluateCodeQuality(syntax).status, 'PASS');
+    fs.writeFileSync(file, 'export const broken = ;');
+    assert.equal(evaluateCodeQuality(syntax).status, 'FAIL');
+  });
 
   it('1. PASS Fixture: Successfully passes C1/C2 policy with zero Gate Breakers', async () => {
     const res = await runCastleGate(passDir, { level: 'C1', skipAudit: true });
@@ -28,6 +52,10 @@ describe('Castle Gate Engine — CQS v1.1 Verification Suite', () => {
     assert.strictEqual(res.evaluation.status, 'FAIL');
     assert.ok(res.evaluation.gateBreakersActive >= 2, 'Must detect at least 2 gate breakers');
     assert.ok(res.evaluation.secretsDetected >= 2, 'Must detect at least 2 secrets');
+    for (const file of fs.readdirSync(path.join(failDir, '.castle'))) {
+      const result = fs.readFileSync(path.join(failDir, '.castle', file), 'utf8');
+      assert.ok(!result.includes(fakeId) && !result.includes(connection.password));
+    }
   });
 
   it('3. Cryptographic Certificate: Verifies valid digest and detects tampering', async () => {

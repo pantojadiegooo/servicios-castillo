@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -53,22 +54,21 @@ export function evaluateCodeQuality(targetDir) {
 
     // CODE-02: syntax / parse check for plain JS files
     if (relPath.endsWith('.js') || relPath.endsWith('.mjs') || relPath.endsWith('.cjs')) {
-      try {
-        new Function(content);
-      } catch (e) {
-        // Only trigger if not ES module import syntax which Function() cannot parse
-        if (!content.includes('import ') && !content.includes('export ')) {
-          findings.push({
-            id: 'CODE-02-SYNTAX',
-            name: 'JavaScript Syntax Error',
-            file: relPath,
-            rule: `Syntax error: ${e.message}`,
-            severity: 'CRITICAL',
-            isGateBreaker: true
-          });
-          gateBreakersActive++;
-          score -= 35;
-        }
+      // Check in Node's actual module mode without running target code or loading project hooks.
+      const check = spawnSync(process.execPath, ['--check', path.resolve(fullPath)], {
+        env: {}, stdio: 'ignore', timeout: 10000
+      });
+      if (check.error || check.signal || check.status !== 0) {
+        findings.push({
+          id: 'CODE-02-SYNTAX',
+          name: 'JavaScript Syntax Error',
+          file: relPath,
+          rule: 'Node syntax validation failed or did not complete',
+          severity: 'CRITICAL',
+          isGateBreaker: true
+        });
+        gateBreakersActive++;
+        score -= 35;
       }
     }
   }

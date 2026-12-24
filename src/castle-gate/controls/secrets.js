@@ -93,7 +93,7 @@ function scanFilesRecursively(dir, fileList = [], baseDir = dir) {
     const relPath = path.relative(baseDir, fullPath).replace(/\\/g, '/');
 
     if (entry.isDirectory()) {
-      if (!IGNORE_DIRS.has(entry.name) && !relPath.startsWith('test/fixtures/fail-project')) {
+      if (!IGNORE_DIRS.has(entry.name)) {
         scanFilesRecursively(fullPath, fileList, baseDir);
       }
     } else if (entry.isFile()) {
@@ -156,7 +156,7 @@ export function evaluateSecrets(targetDir) {
             name: pattern.name,
             file: relPath,
             line: idx + 1,
-            snippet: line.trim().slice(0, 60) + '...',
+            snippet: '[REDACTED]',
             severity: pattern.severity,
             isGateBreaker: pattern.isGateBreaker,
             description: pattern.description

@@ -40,6 +40,120 @@ const { className = "" } = Astro.props;
   </div>
 </div>
 
+<template id="terminal-step-0">
+  <div class="terminal-line"><span class="t-prompt">$</span> <span class="t-cmd">./bin/castle-gate-runner scan --dir ./api-service --level C1</span></div>
+  <div class="terminal-line t-cyan">[INIT] Auditing 24 files across 7 CQS v1.1 domains in memory...</div>
+  <div class="terminal-line"><span class="term-progress-wrap">[AUDIT] <span class="term-progress-bar">[████████████████] 100%</span> <span class="t-muted">Probes complete</span></span></div>
+  <div class="term-domains-grid">
+    <div class="terminal-line t-blocked">├─ [DOM-01] Detección de Secretos &amp; Credenciales (25%) .....  0.00 / 25.00 [FAIL]</div>
+    <div class="terminal-line t-warn">│   └─ [GB-01/P0] Secret Detected: AWS Secret Key in config.js:14</div>
+    <div class="terminal-line t-pass">├─ [DOM-02] Dependencias &amp; Cadena de Suministro (20%) .... 20.00 / 20.00 [PASS]</div>
+    <div class="terminal-line t-pass">└─ [DOM-03] Calidad de Código Estático (15%) ............ 15.00 / 15.00 [PASS]</div>
+  </div>
+  <div class="terminal-line t-muted">  └─ Composite Score: <span class="t-warn">52.40 / 100.00</span> (Required: 60.00%) | Artifact: .castle/compliance-report.html</div>
+  <div class="terminal-line t-blocked" style="font-weight:700;">[GATE DECISION]: BLOCKED (Exit Code 1) — Release Vetoed by C1 Policy</div>
+
+  <div class="terminal-line" style="margin-top:10px;"><span class="t-prompt">$</span> <span class="t-cmd"># Remediating: Extracted AWS_SECRET_KEY to process.env and updated package-lock.json</span></div>
+  <div class="terminal-line"><span class="t-prompt">$</span> <span class="t-cmd">git commit -m "fix(security): sanitize AWS credentials from codebase"</span></div>
+
+  <div class="terminal-line" style="margin-top:8px;"><span class="t-prompt">$</span> <span class="t-cmd">./bin/castle-gate-runner scan --dir ./api-service --level C1</span></div>
+  <div class="terminal-line t-cyan">[INIT] Re-evaluating 7 CQS v1.1 domains in memory...</div>
+  <div class="terminal-line"><span class="term-progress-wrap">[AUDIT] <span class="term-progress-bar">[████████████████] 100%</span> <span class="t-muted">Probes complete (142ms)</span></span></div>
+  <div class="term-domains-grid">
+    <div class="terminal-line t-pass">├─ [DOM-01] Detección de Secretos &amp; Credenciales (25%) ..... 25.00 / 25.00 [PASS]</div>
+    <div class="terminal-line t-pass">├─ [DOM-02] Dependencias &amp; Cadena de Suministro (20%) .... 18.00 / 20.00 [PASS]</div>
+    <div class="terminal-line t-pass">├─ [DOM-03] Calidad de Código Estático (15%) ............ 15.00 / 15.00 [PASS]</div>
+    <div class="terminal-line t-pass">├─ [DOM-04] Accesibilidad WCAG AA (15%) ................. 12.00 / 15.00 [PASS]</div>
+    <div class="terminal-line t-pass">├─ [DOM-05] Rendimiento &amp; Web Vitals (10%) ..............  8.89 / 10.00 [PASS]</div>
+    <div class="terminal-line t-pass">├─ [DOM-06] Higiene de Producción (10%) .................  7.00 / 10.00 [PASS]</div>
+    <div class="terminal-line t-pass">└─ [DOM-07] SEO &amp; Gobernanza (5%) .......................  3.00 /  5.00 [PASS]</div>
+  </div>
+  <div class="terminal-line t-pass" style="font-weight:700;">[GATE DECISION]: PASSED (Exit Code 0) — Release Authorized for C1</div>
+  <div class="terminal-line t-muted">  └─ Gate Breakers: <span class="t-pass">CLEARED (0 Active)</span> | Score: <span class="t-pass">88.89</span> / 100.00 (Threshold: 60.00%)</div>
+
+  <div class="terminal-line" style="margin-top:10px;"><span class="t-prompt">$</span> <span class="t-cmd">./bin/castle-gate-runner verify-cert --cert .castle/release-certificate.json</span></div>
+  <div class="terminal-cert-box">
+    <div class="terminal-cert-header">
+      <span>CASTLE QUALITY &amp; SECURITY GATE (CQS v1.1) • RELEASE CERTIFICATE</span>
+      <span class="t-pass">AUTHENTICATED [OK]</span>
+    </div>
+    <div class="terminal-cert-body">
+      <div class="terminal-cert-row"><span class="terminal-cert-label">Validation ID:</span><span class="terminal-cert-val t-cyan">CG-2026-68D04F</span></div>
+      <div class="terminal-cert-row"><span class="terminal-cert-label">Policy Level:</span><span class="terminal-cert-val">C1 Foundation (Score: 88.89 / 100.00 — Threshold: 60.00%)</span></div>
+      <div class="terminal-cert-row"><span class="terminal-cert-label">Target Commit:</span><span class="terminal-cert-val">367e84b54ef8db5958f79719c8bf956daf87af82</span></div>
+      <div class="terminal-cert-row"><span class="terminal-cert-label">SHA-256 Digest:</span><span class="terminal-cert-val t-muted">e5fce5791c89012a4b88d3e914029fa2b731804e4c9ab9e083c2718fa9587421</span></div>
+      <div class="terminal-cert-row" style="margin-top:4px;"><span class="terminal-cert-label">Status:</span><span class="terminal-cert-val t-pass" style="font-weight:700;">RELEASE AUTHORIZED FOR DEPLOYMENT (Exit Code 0)</span></div>
+    </div>
+  </div>
+  <div class="terminal-line t-pass" style="font-weight:600;">[CERTIFICATE VALID]: SHA-256 Digest matches EvidencePackage. Release Authorized.</div>
+</template>
+
+<template id="terminal-step-1">
+  <div class="terminal-line"><span class="t-prompt">$</span> <span class="t-cmd">./bin/castle-gate-runner scan --dir ./api-service --level C1</span><span class="terminal-cursor"></span></div>
+</template>
+
+<template id="terminal-step-2">
+  <div class="terminal-line t-cyan">[INIT] Auditing 24 files across 7 CQS v1.1 domains in memory...</div>
+</template>
+
+<template id="terminal-step-3">
+  <div class="terminal-line"><span class="term-progress-wrap">[AUDIT] <span class="term-progress-bar" id="prog-bar-1">[░░░░░░░░░░░░░░░░] 0%</span> <span class="t-muted">Scanning AST probes...</span></span></div>
+</template>
+
+<template id="terminal-step-4">
+  <div class="term-domains-grid">
+    <div class="terminal-line t-blocked">├─ [DOM-01] Detección de Secretos &amp; Credenciales (25%) .....  0.00 / 25.00 [FAIL]</div>
+    <div class="terminal-line t-warn">│   └─ [GB-01/P0] Secret Detected: AWS Secret Key in config.js:14</div>
+    <div class="terminal-line t-pass">├─ [DOM-02] Dependencias &amp; Cadena de Suministro (20%) .... 20.00 / 20.00 [PASS]</div>
+    <div class="terminal-line t-pass">└─ [DOM-03] Calidad de Código Estático (15%) ............ 15.00 / 15.00 [PASS]</div>
+  </div>
+  <div class="terminal-line t-muted">  └─ Composite Score: <span class="t-warn">52.40 / 100.00</span> (Required: 60.00%) | Artifact: .castle/compliance-report.html</div>
+  <div class="terminal-line t-blocked" style="font-weight:700;">[GATE DECISION]: BLOCKED (Exit Code 1) — Release Vetoed by C1 Policy</div>
+</template>
+
+<template id="terminal-step-5">
+  <div class="terminal-line" style="margin-top:12px;"><span class="t-prompt">$</span> <span class="t-cmd"># Remediating: Extracted AWS_SECRET_KEY to process.env and updated package-lock.json</span></div>
+  <div class="terminal-line"><span class="t-prompt">$</span> <span class="t-cmd">git commit -m "fix(security): sanitize AWS credentials from codebase"</span></div>
+</template>
+
+<template id="terminal-step-6">
+  <div class="terminal-line" style="margin-top:8px;"><span class="t-prompt">$</span> <span class="t-cmd">./bin/castle-gate-runner scan --dir ./api-service --level C1</span></div>
+  <div class="terminal-line t-cyan">[INIT] Re-evaluating 7 CQS v1.1 domains in memory...</div>
+  <div class="terminal-line"><span class="term-progress-wrap">[AUDIT] <span class="term-progress-bar" id="prog-bar-2">[░░░░░░░░░░░░░░░░] 0%</span> <span class="t-muted">Probes complete (142ms)</span></span></div>
+</template>
+
+<template id="terminal-step-7">
+  <div class="term-domains-grid">
+    <div class="terminal-line t-pass">├─ [DOM-01] Detección de Secretos &amp; Credenciales (25%) ..... 25.00 / 25.00 [PASS]</div>
+    <div class="terminal-line t-pass">├─ [DOM-02] Dependencias &amp; Cadena de Suministro (20%) .... 18.00 / 20.00 [PASS]</div>
+    <div class="terminal-line t-pass">├─ [DOM-03] Calidad de Código Estático (15%) ............ 15.00 / 15.00 [PASS]</div>
+    <div class="terminal-line t-pass">├─ [DOM-04] Accesibilidad WCAG AA (15%) ................. 12.00 / 15.00 [PASS]</div>
+    <div class="terminal-line t-pass">├─ [DOM-05] Rendimiento &amp; Web Vitals (10%) ..............  8.89 / 10.00 [PASS]</div>
+    <div class="terminal-line t-pass">├─ [DOM-06] Higiene de Producción (10%) .................  7.00 / 10.00 [PASS]</div>
+    <div class="terminal-line t-pass">└─ [DOM-07] SEO &amp; Gobernanza (5%) .......................  3.00 /  5.00 [PASS]</div>
+  </div>
+  <div class="terminal-line t-pass" style="font-weight:700;">[GATE DECISION]: PASSED (Exit Code 0) — Release Authorized for C1</div>
+  <div class="terminal-line t-muted">  └─ Gate Breakers: <span class="t-pass">CLEARED (0 Active)</span> | Score: <span class="t-pass" id="score-counter">0.00</span> / 100.00 (Threshold: 60.00%)</div>
+</template>
+
+<template id="terminal-step-8">
+  <div class="terminal-line" style="margin-top:10px;"><span class="t-prompt">$</span> <span class="t-cmd">./bin/castle-gate-runner verify-cert --cert .castle/release-certificate.json</span></div>
+  <div class="terminal-cert-box">
+    <div class="terminal-cert-header">
+      <span>CASTLE QUALITY &amp; SECURITY GATE (CQS v1.1) • RELEASE CERTIFICATE</span>
+      <span class="t-pass">AUTHENTICATED [OK]</span>
+    </div>
+    <div class="terminal-cert-body">
+      <div class="terminal-cert-row"><span class="terminal-cert-label">Validation ID:</span><span class="terminal-cert-val t-cyan">CG-2026-68D04F</span></div>
+      <div class="terminal-cert-row"><span class="terminal-cert-label">Policy Level:</span><span class="terminal-cert-val">C1 Foundation (Score: 88.89 / 100.00 — Threshold: 60.00%)</span></div>
+      <div class="terminal-cert-row"><span class="terminal-cert-label">Target Commit:</span><span class="terminal-cert-val">367e84b54ef8db5958f79719c8bf956daf87af82</span></div>
+      <div class="terminal-cert-row"><span class="terminal-cert-label">SHA-256 Digest:</span><span class="terminal-cert-val t-muted">e5fce5791c89012a4b88d3e914029fa2b731804e4c9ab9e083c2718fa9587421</span></div>
+      <div class="terminal-cert-row" style="margin-top:4px;"><span class="terminal-cert-label">Status:</span><span class="terminal-cert-val t-pass" style="font-weight:700;">RELEASE AUTHORIZED FOR DEPLOYMENT (Exit Code 0)</span></div>
+    </div>
+  </div>
+  <div class="terminal-line t-pass" style="font-weight:600;">[CERTIFICATE VALID]: SHA-256 Digest matches EvidencePackage. Release Authorized.</div>
+</template>
+
 <script is:inline>
   document.addEventListener('DOMContentLoaded', () => {
     const terminalWindow = document.getElementById('castle-terminal-demo');
@@ -113,86 +227,49 @@ const { className = "" } = Astro.props;
       animationFrames.push(af);
     }
 
-    const fullFinalOutput = `
-      <div class="terminal-line"><span class="t-prompt">$</span> <span class="t-cmd">./bin/castle-gate-runner scan --dir ./api-service --level C1</span></div>
-      <div class="terminal-line t-cyan">[INIT] Auditing 24 files across 7 CQS v1.1 domains in memory...</div>
-      <div class="terminal-line"><span class="term-progress-wrap">[AUDIT] <span class="term-progress-bar">[████████████████] 100%</span> <span class="t-muted">Probes complete</span></span></div>
-      <div class="term-domains-grid">
-        <div class="terminal-line t-blocked">├─ [DOM-01] Detección de Secretos &amp; Credenciales (25%) .....  0.00 / 25.00 [FAIL]</div>
-        <div class="terminal-line t-warn">│   └─ [GB-01/P0] Secret Detected: AWS Secret Key in config.js:14</div>
-        <div class="terminal-line t-pass">├─ [DOM-02] Dependencias &amp; Cadena de Suministro (20%) .... 20.00 / 20.00 [PASS]</div>
-        <div class="terminal-line t-pass">└─ [DOM-03] Calidad de Código Estático (15%) ............ 15.00 / 15.00 [PASS]</div>
-      </div>
-      <div class="terminal-line t-muted">  └─ Composite Score: <span class="t-warn">52.40 / 100.00</span> (Required: 60.00%) | Artifact: .castle/compliance-report.html</div>
-      <div class="terminal-line t-blocked" style="font-weight:700;">[GATE DECISION]: BLOCKED (Exit Code 1) — Release Vetoed by C1 Policy</div>
-      
-      <div class="terminal-line" style="margin-top:10px;"><span class="t-prompt">$</span> <span class="t-cmd"># Remediating: Extracted AWS_SECRET_KEY to process.env and updated package-lock.json</span></div>
-      <div class="terminal-line"><span class="t-prompt">$</span> <span class="t-cmd">git commit -m "fix(security): sanitize AWS credentials from codebase"</span></div>
-
-      <div class="terminal-line" style="margin-top:8px;"><span class="t-prompt">$</span> <span class="t-cmd">./bin/castle-gate-runner scan --dir ./api-service --level C1</span></div>
-      <div class="terminal-line t-cyan">[INIT] Re-evaluating 7 CQS v1.1 domains in memory...</div>
-      <div class="terminal-line"><span class="term-progress-wrap">[AUDIT] <span class="term-progress-bar">[████████████████] 100%</span> <span class="t-muted">Probes complete (142ms)</span></span></div>
-      <div class="term-domains-grid">
-        <div class="terminal-line t-pass">├─ [DOM-01] Detección de Secretos &amp; Credenciales (25%) ..... 25.00 / 25.00 [PASS]</div>
-        <div class="terminal-line t-pass">├─ [DOM-02] Dependencias &amp; Cadena de Suministro (20%) .... 18.00 / 20.00 [PASS]</div>
-        <div class="terminal-line t-pass">├─ [DOM-03] Calidad de Código Estático (15%) ............ 15.00 / 15.00 [PASS]</div>
-        <div class="terminal-line t-pass">├─ [DOM-04] Accesibilidad WCAG AA (15%) ................. 12.00 / 15.00 [PASS]</div>
-        <div class="terminal-line t-pass">├─ [DOM-05] Rendimiento &amp; Web Vitals (10%) ..............  8.89 / 10.00 [PASS]</div>
-        <div class="terminal-line t-pass">├─ [DOM-06] Higiene de Producción (10%) .................  7.00 / 10.00 [PASS]</div>
-        <div class="terminal-line t-pass">└─ [DOM-07] SEO &amp; Gobernanza (5%) .......................  3.00 /  5.00 [PASS]</div>
-      </div>
-      <div class="terminal-line t-pass" style="font-weight:700;">[GATE DECISION]: PASSED (Exit Code 0) — Release Authorized for C1</div>
-      <div class="terminal-line t-muted">  └─ Gate Breakers: <span class="t-pass">CLEARED (0 Active)</span> | Score: <span class="t-pass">88.89</span> / 100.00 (Threshold: 60.00%)</div>
-
-      <div class="terminal-line" style="margin-top:10px;"><span class="t-prompt">$</span> <span class="t-cmd">./bin/castle-gate-runner verify-cert --cert .castle/release-certificate.json</span></div>
-      <div class="terminal-cert-box">
-        <div class="terminal-cert-header">
-          <span>CASTLE QUALITY &amp; SECURITY GATE (CQS v1.1) • RELEASE CERTIFICATE</span>
-          <span class="t-pass">AUTHENTICATED [OK]</span>
-        </div>
-        <div class="terminal-cert-body">
-          <div class="terminal-cert-row"><span class="terminal-cert-label">Validation ID:</span><span class="terminal-cert-val t-cyan">CG-2026-68D04F</span></div>
-          <div class="terminal-cert-row"><span class="terminal-cert-label">Policy Level:</span><span class="terminal-cert-val">C1 Foundation (Score: 88.89 / 100.00 — Threshold: 60.00%)</span></div>
-          <div class="terminal-cert-row"><span class="terminal-cert-label">Target Commit:</span><span class="terminal-cert-val">367e84b54ef8db5958f79719c8bf956daf87af82</span></div>
-          <div class="terminal-cert-row"><span class="terminal-cert-label">SHA-256 Digest:</span><span class="terminal-cert-val t-muted">e5fce5791c89012a4b88d3e914029fa2b731804e4c9ab9e083c2718fa9587421</span></div>
-          <div class="terminal-cert-row" style="margin-top:4px;"><span class="terminal-cert-label">Status:</span><span class="terminal-cert-val t-pass" style="font-weight:700;">RELEASE AUTHORIZED FOR DEPLOYMENT (Exit Code 0)</span></div>
-        </div>
-      </div>
-      <div class="terminal-line t-pass" style="font-weight:600;">[CERTIFICATE VALID]: SHA-256 Digest matches EvidencePackage. Release Authorized.</div>
-    `;
+    const idle = terminalBody.cloneNode(true);
+    const initialButton = runDemoBtn.cloneNode(true);
+    function step(index) {
+      return document.getElementById('terminal-step-' + index).content.cloneNode(true);
+    }
+    function showRestart() {
+      runDemoBtn.disabled = false;
+      runDemoBtn.textContent = 'Reiniciar Demostración';
+    }
 
     function startDemo() {
       if (isRunning) return;
-      
+
       const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (prefersReducedMotion) {
-        terminalBody.innerHTML = fullFinalOutput;
-        runDemoBtn.disabled = false;
-        runDemoBtn.innerHTML = '<span>Reiniciar Demostración</span>';
+        terminalBody.replaceChildren(step(0));
+        showRestart();
         return;
       }
 
       isRunning = true;
       runDemoBtn.disabled = true;
-      runDemoBtn.innerHTML = '<span class="term-spinner"></span> <span>Evaluando en memoria...</span>';
-      terminalBody.innerHTML = '';
+      const spinner = document.createElement('span');
+      spinner.className = 'term-spinner';
+      runDemoBtn.replaceChildren(spinner, ' Evaluando en memoria...');
+      terminalBody.replaceChildren();
 
-      function appendContent(html) {
-        terminalBody.insertAdjacentHTML('beforeend', html);
+      function appendContent(fragment) {
+        terminalBody.append(fragment);
         terminalBody.scrollTop = terminalBody.scrollHeight;
       }
 
       // Step 1: Command 1 (0ms)
-      appendContent('<div class="terminal-line"><span class="t-prompt">$</span> <span class="t-cmd">./bin/castle-gate-runner scan --dir ./api-service --level C1</span><span class="terminal-cursor"></span></div>');
+      appendContent(step(1));
 
       // Step 2: Init & Progress (450ms)
       const t1 = setTimeout(() => {
         const cursor = terminalBody.querySelector('.terminal-cursor');
         if (cursor) cursor.remove();
 
-        appendContent('<div class="terminal-line t-cyan">[INIT] Auditing 24 files across 7 CQS v1.1 domains in memory...</div>');
-        appendContent('<div class="terminal-line"><span class="term-progress-wrap">[AUDIT] <span class="term-progress-bar" id="prog-bar-1">[░░░░░░░░░░░░░░░░] 0%</span> <span class="t-muted">Scanning AST probes...</span></span></div>');
-        
+        appendContent(step(2));
+        appendContent(step(3));
+
         runProgressBar('prog-bar-1', 500);
       }, 450);
       timeouts.push(t1);
@@ -203,35 +280,19 @@ const { className = "" } = Astro.props;
         const tf = setTimeout(() => terminalWindow.classList.remove('flash-blocked'), 400);
         timeouts.push(tf);
 
-        appendContent(`
-          <div class="term-domains-grid">
-            <div class="terminal-line t-blocked">├─ [DOM-01] Detección de Secretos &amp; Credenciales (25%) .....  0.00 / 25.00 [FAIL]</div>
-            <div class="terminal-line t-warn">│   └─ [GB-01/P0] Secret Detected: AWS Secret Key in config.js:14</div>
-            <div class="terminal-line t-pass">├─ [DOM-02] Dependencias &amp; Cadena de Suministro (20%) .... 20.00 / 20.00 [PASS]</div>
-            <div class="terminal-line t-pass">└─ [DOM-03] Calidad de Código Estático (15%) ............ 15.00 / 15.00 [PASS]</div>
-          </div>
-          <div class="terminal-line t-muted">  └─ Composite Score: <span class="t-warn">52.40 / 100.00</span> (Required: 60.00%) | Artifact: .castle/compliance-report.html</div>
-          <div class="terminal-line t-blocked" style="font-weight:700;">[GATE DECISION]: BLOCKED (Exit Code 1) — Release Vetoed by C1 Policy</div>
-        `);
+        appendContent(step(4));
       }, 1250);
       timeouts.push(t2);
 
       // Step 4: Remediation (2400ms)
       const t3 = setTimeout(() => {
-        appendContent(`
-          <div class="terminal-line" style="margin-top:12px;"><span class="t-prompt">$</span> <span class="t-cmd"># Remediating: Extracted AWS_SECRET_KEY to process.env and updated package-lock.json</span></div>
-          <div class="terminal-line"><span class="t-prompt">$</span> <span class="t-cmd">git commit -m "fix(security): sanitize AWS credentials from codebase"</span></div>
-        `);
+        appendContent(step(5));
       }, 2400);
       timeouts.push(t3);
 
       // Step 5: Command 2 (3300ms)
       const t4 = setTimeout(() => {
-        appendContent(`
-          <div class="terminal-line" style="margin-top:8px;"><span class="t-prompt">$</span> <span class="t-cmd">./bin/castle-gate-runner scan --dir ./api-service --level C1</span></div>
-          <div class="terminal-line t-cyan">[INIT] Re-evaluating 7 CQS v1.1 domains in memory...</div>
-          <div class="terminal-line"><span class="term-progress-wrap">[AUDIT] <span class="term-progress-bar" id="prog-bar-2">[░░░░░░░░░░░░░░░░] 0%</span> <span class="t-muted">Probes complete (142ms)</span></span></div>
-        `);
+        appendContent(step(6));
         runProgressBar('prog-bar-2', 450);
       }, 3300);
       timeouts.push(t4);
@@ -242,19 +303,7 @@ const { className = "" } = Astro.props;
         const tf = setTimeout(() => terminalWindow.classList.remove('flash-passed'), 450);
         timeouts.push(tf);
 
-        appendContent(`
-          <div class="term-domains-grid">
-            <div class="terminal-line t-pass">├─ [DOM-01] Detección de Secretos &amp; Credenciales (25%) ..... 25.00 / 25.00 [PASS]</div>
-            <div class="terminal-line t-pass">├─ [DOM-02] Dependencias &amp; Cadena de Suministro (20%) .... 18.00 / 20.00 [PASS]</div>
-            <div class="terminal-line t-pass">├─ [DOM-03] Calidad de Código Estático (15%) ............ 15.00 / 15.00 [PASS]</div>
-            <div class="terminal-line t-pass">├─ [DOM-04] Accesibilidad WCAG AA (15%) ................. 12.00 / 15.00 [PASS]</div>
-            <div class="terminal-line t-pass">├─ [DOM-05] Rendimiento &amp; Web Vitals (10%) ..............  8.89 / 10.00 [PASS]</div>
-            <div class="terminal-line t-pass">├─ [DOM-06] Higiene de Producción (10%) .................  7.00 / 10.00 [PASS]</div>
-            <div class="terminal-line t-pass">└─ [DOM-07] SEO &amp; Gobernanza (5%) .......................  3.00 /  5.00 [PASS]</div>
-          </div>
-          <div class="terminal-line t-pass" style="font-weight:700;">[GATE DECISION]: PASSED (Exit Code 0) — Release Authorized for C1</div>
-          <div class="terminal-line t-muted">  └─ Gate Breakers: <span class="t-pass">CLEARED (0 Active)</span> | Score: <span class="t-pass" id="score-counter">0.00</span> / 100.00 (Threshold: 60.00%)</div>
-        `);
+        appendContent(step(7));
 
         countUpNumber(document.getElementById('score-counter'), 88.89, 700);
       }, 4100);
@@ -262,27 +311,10 @@ const { className = "" } = Astro.props;
 
       // Step 7: Release Certificate Verification (5200ms)
       const t6 = setTimeout(() => {
-        appendContent(`
-          <div class="terminal-line" style="margin-top:10px;"><span class="t-prompt">$</span> <span class="t-cmd">./bin/castle-gate-runner verify-cert --cert .castle/release-certificate.json</span></div>
-          <div class="terminal-cert-box">
-            <div class="terminal-cert-header">
-              <span>CASTLE QUALITY &amp; SECURITY GATE (CQS v1.1) • RELEASE CERTIFICATE</span>
-              <span class="t-pass">AUTHENTICATED [OK]</span>
-            </div>
-            <div class="terminal-cert-body">
-              <div class="terminal-cert-row"><span class="terminal-cert-label">Validation ID:</span><span class="terminal-cert-val t-cyan">CG-2026-68D04F</span></div>
-              <div class="terminal-cert-row"><span class="terminal-cert-label">Policy Level:</span><span class="terminal-cert-val">C1 Foundation (Score: 88.89 / 100.00 — Threshold: 60.00%)</span></div>
-              <div class="terminal-cert-row"><span class="terminal-cert-label">Target Commit:</span><span class="terminal-cert-val">367e84b54ef8db5958f79719c8bf956daf87af82</span></div>
-              <div class="terminal-cert-row"><span class="terminal-cert-label">SHA-256 Digest:</span><span class="terminal-cert-val t-muted">e5fce5791c89012a4b88d3e914029fa2b731804e4c9ab9e083c2718fa9587421</span></div>
-              <div class="terminal-cert-row" style="margin-top:4px;"><span class="terminal-cert-label">Status:</span><span class="terminal-cert-val t-pass" style="font-weight:700;">RELEASE AUTHORIZED FOR DEPLOYMENT (Exit Code 0)</span></div>
-            </div>
-          </div>
-          <div class="terminal-line t-pass" style="font-weight:600;">[CERTIFICATE VALID]: SHA-256 Digest matches EvidencePackage. Release Authorized.</div>
-        `);
+        appendContent(step(8));
 
         isRunning = false;
-        runDemoBtn.disabled = false;
-        runDemoBtn.innerHTML = '<span>Reiniciar Demostración</span>';
+        showRestart();
       }, 5200);
       timeouts.push(t6);
     }
@@ -297,9 +329,9 @@ const { className = "" } = Astro.props;
       resetDemoBtn.addEventListener('click', () => {
         clearAllTimers();
         isRunning = false;
-        terminalBody.innerHTML = '<div class="terminal-line t-muted">// Terminal lista. Haz clic en "Ejecutar Demo en Vivo" para ver el flujo determinista en memoria.</div>';
+        terminalBody.replaceChildren(...idle.cloneNode(true).childNodes);
         runDemoBtn.disabled = false;
-        runDemoBtn.innerHTML = '<span>Ejecutar Demo en Vivo</span>';
+        runDemoBtn.replaceChildren(...initialButton.cloneNode(true).childNodes);
       });
     }
   });
