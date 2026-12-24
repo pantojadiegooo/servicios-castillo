@@ -8,55 +8,41 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 const publicDir = path.join(rootDir, 'public');
 
+const iconSizes = [
+  [16, 'favicon-16x16.png'], [32, 'favicon-32x32.png'], [48, 'favicon-48x48.png'],
+  [180, 'apple-touch-icon.png'], [192, 'android-chrome-192x192.png'], [512, 'android-chrome-512x512.png']
+];
+
 async function generateFavicons() {
   const svgFavicon = fs.readFileSync(path.join(publicDir, 'assets/brand/favicon/favicon.svg'));
+  const icons = new Map();
+  for (const [size, filename] of iconSizes) {
+    const image = await sharp(svgFavicon)
+      .resize(size, size, { fit: 'contain', background: { r: 10, g: 12, b: 15, alpha: 1 } })
+      .png()
+      .toBuffer();
+    fs.writeFileSync(path.join(publicDir, filename), image);
+    icons.set(size, image);
+  }
+  fs.writeFileSync(path.join(publicDir, 'favicon-32.png'), icons.get(32));
+  writeIco(icons, [16, 32, 48]);
+}
 
-  // Favicon 16x16
-  const fav16 = await sharp(svgFavicon)
-    .resize(16, 16, { fit: 'contain', background: { r: 10, g: 12, b: 15, alpha: 1 } })
-    .png()
-    .toBuffer();
-  fs.writeFileSync(path.join(publicDir, 'favicon-16x16.png'), fav16);
+function makeEntry(buf, size, offset) {
+  const entry = Buffer.alloc(16);
+  entry.writeUInt8(size, 0);
+  entry.writeUInt8(size, 1);
+  entry.writeUInt8(0, 2); // Palette colors
+  entry.writeUInt8(0, 3); // Reserved
+  entry.writeUInt16LE(1, 4); // Color planes
+  entry.writeUInt16LE(32, 6); // Bits per pixel
+  entry.writeUInt32LE(buf.length, 8); // Size of image data
+  entry.writeUInt32LE(offset, 12); // Offset to image data
+  return entry;
+}
 
-  // Favicon 32x32
-  const fav32 = await sharp(svgFavicon)
-    .resize(32, 32, { fit: 'contain', background: { r: 10, g: 12, b: 15, alpha: 1 } })
-    .png()
-    .toBuffer();
-  fs.writeFileSync(path.join(publicDir, 'favicon-32x32.png'), fav32);
-  fs.writeFileSync(path.join(publicDir, 'favicon-32.png'), fav32); // compatibilidad retroactiva
-
-  // Favicon 48x48
-  const fav48 = await sharp(svgFavicon)
-    .resize(48, 48, { fit: 'contain', background: { r: 10, g: 12, b: 15, alpha: 1 } })
-    .png()
-    .toBuffer();
-  fs.writeFileSync(path.join(publicDir, 'favicon-48x48.png'), fav48);
-
-  // Apple Touch Icon 180x180
-  const appleTouch = await sharp(svgFavicon)
-    .resize(180, 180, { fit: 'contain', background: { r: 10, g: 12, b: 15, alpha: 1 } })
-    .png()
-    .toBuffer();
-  fs.writeFileSync(path.join(publicDir, 'apple-touch-icon.png'), appleTouch);
-
-  // Android Chrome 192x192
-  const android192 = await sharp(svgFavicon)
-    .resize(192, 192, { fit: 'contain', background: { r: 10, g: 12, b: 15, alpha: 1 } })
-    .png()
-    .toBuffer();
-  fs.writeFileSync(path.join(publicDir, 'android-chrome-192x192.png'), android192);
-
-  // Android Chrome 512x512
-  const android512 = await sharp(svgFavicon)
-    .resize(512, 512, { fit: 'contain', background: { r: 10, g: 12, b: 15, alpha: 1 } })
-    .png()
-    .toBuffer();
-  fs.writeFileSync(path.join(publicDir, 'android-chrome-512x512.png'), android512);
-
-  // Favicon ICO (Multi-resolution: 16x16, 32x32, 48x48)
-  const pngBuffers = [fav16, fav32, fav48];
-  const dimensions = [{ w: 16, h: 16 }, { w: 32, h: 32 }, { w: 48, h: 48 }];
+function writeIco(icons, sizes) {
+  const pngBuffers = sizes.map(size => icons.get(size));
   const count = pngBuffers.length;
   const headerSize = 6;
   const dirEntrySize = 16;
@@ -70,17 +56,7 @@ async function generateFavicons() {
   const entries = [];
   for (let i = 0; i < count; i++) {
     const buf = pngBuffers[i];
-    const { w, h } = dimensions[i];
-    const entry = Buffer.alloc(dirEntrySize);
-    entry.writeUInt8(w, 0);
-    entry.writeUInt8(h, 1);
-    entry.writeUInt8(0, 2); // Palette colors
-    entry.writeUInt8(0, 3); // Reserved
-    entry.writeUInt16LE(1, 4); // Color planes
-    entry.writeUInt16LE(32, 6); // Bits per pixel
-    entry.writeUInt32LE(buf.length, 8); // Size of image data
-    entry.writeUInt32LE(offset, 12); // Offset to image data
-    entries.push(entry);
+    entries.push(makeEntry(buf, sizes[i], offset));
     offset += buf.length;
   }
 
@@ -89,8 +65,7 @@ async function generateFavicons() {
   console.log('✓ Favicons generados exitosamente en public/');
 }
 
-async function generateOgImage() {
-  const ogSvg = `
+const ogSvg = `
 <svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <!-- Background Gradients -->
@@ -210,6 +185,7 @@ async function generateOgImage() {
 </svg>
 `;
 
+async function generateOgImage() {
   const ogBuffer = await sharp(Buffer.from(ogSvg))
     .png({ quality: 95, compressionLevel: 8 })
     .toBuffer();

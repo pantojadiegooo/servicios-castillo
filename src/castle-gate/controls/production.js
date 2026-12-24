@@ -1,17 +1,13 @@
+import { domainReport } from './domain-report.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export function evaluateProduction(targetDir) {
-  const findings = [];
-  let score = 100;
-  let gateBreakersActive = 0;
-
-  // PROD-03: Security Headers check in vercel.json or headers config
-  const vercelPath = path.join(targetDir, 'vercel.json');
+function checkHeaders(vercelPath, findings) {
+  let penalty = 0;
   if (fs.existsSync(vercelPath)) {
     try {
       const vercelConfig = JSON.parse(fs.readFileSync(vercelPath, 'utf8'));
-      const headers = (vercelConfig.headers && vercelConfig.headers[0] && vercelConfig.headers[0].headers) || [];
+      const headers = vercelConfig.headers?.[0]?.headers || [];
       const headerNames = headers.map(h => h.key.toLowerCase());
 
       const requiredHeaders = ['content-security-policy', 'x-frame-options', 'x-content-type-options', 'referrer-policy'];
@@ -24,7 +20,7 @@ export function evaluateProduction(targetDir) {
             severity: 'HIGH',
             isGateBreaker: false
           });
-          score -= 10;
+          penalty += 10;
         }
       }
     } catch {
@@ -35,25 +31,14 @@ export function evaluateProduction(targetDir) {
         severity: 'MEDIUM',
         isGateBreaker: false
       });
-      score -= 15;
+      penalty += 15;
     }
   }
+  return penalty;
+}
 
-  // PROD-04: 404 Page Check
-  const has404 = fs.existsSync(path.join(targetDir, 'src', 'pages', '404.astro')) ||
-                 fs.existsSync(path.join(targetDir, 'dist', '404.html')) ||
-                 fs.existsSync(path.join(targetDir, '404.html'));
-  if (!has404) {
-    findings.push({
-      id: 'PROD-04-404',
-      name: 'Missing Custom 404 Handler',
-      rule: 'Custom 404 error page should be configured for resilience',
-      severity: 'MEDIUM',
-      isGateBreaker: false
-    });
-    score -= 10;
-  }
-
+function checkLocalhost(targetDir, findings) {
+  let penalty = 0;
   // PROD-05: Localhost / dev URL leaks in HTML or Astro files
   const pagesDir = path.join(targetDir, 'src', 'pages');
   if (fs.existsSync(pagesDir)) {
@@ -70,26 +55,41 @@ export function evaluateProduction(targetDir) {
           severity: 'MEDIUM',
           isGateBreaker: false
         });
-        score -= 10;
+        penalty += 10;
         break;
       }
     }
   }
+  return penalty;
+}
 
-  if (score < 0) score = 0;
-  const passed = gateBreakersActive === 0 && score >= 70;
+export function evaluateProduction(targetDir) {
+  const findings = [];
+  let score = 100;
 
-  return {
-    domainId: 'DOM-06',
-    domainName: 'Build & Production Configuration Hygiene',
-    score,
-    status: passed ? 'PASS' : 'FAIL',
-    gateBreakersActive,
-    findings,
-    summary: {
-      hasVercelHeaders: fs.existsSync(vercelPath),
-      has404Handler: has404,
-      issuesCount: findings.length
-    }
-  };
+  // PROD-03: Security Headers check in vercel.json or headers config
+  const vercelPath = path.join(targetDir, 'vercel.json');
+  score -= checkHeaders(vercelPath, findings);
+
+  // PROD-04: 404 Page Check
+  const has404 = fs.existsSync(path.join(targetDir, 'src', 'pages', '404.astro')) ||
+                 fs.existsSync(path.join(targetDir, 'dist', '404.html')) ||
+                 fs.existsSync(path.join(targetDir, '404.html'));
+  if (!has404) {
+    findings.push({
+      id: 'PROD-04-404',
+      name: 'Missing Custom 404 Handler',
+      rule: 'Custom 404 error page should be configured for resilience',
+      severity: 'MEDIUM',
+      isGateBreaker: false
+    });
+    score -= 10;
+  }
+
+  score -= checkLocalhost(targetDir, findings);
+
+  return domainReport('DOM-06', 'Build & Production Configuration Hygiene', score, findings, {
+    hasVercelHeaders: fs.existsSync(vercelPath),
+    has404Handler: has404
+  });
 }

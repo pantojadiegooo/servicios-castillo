@@ -84,6 +84,8 @@ const IGNORE_FILES = new Set([
   'yarn.lock'
 ]);
 
+const nonTextExts = ['.png', '.jpg', '.jpeg', '.gif', '.ico', '.pdf', '.webp', '.woff', '.woff2', '.ttf', '.eot', '.zip'];
+
 function scanFilesRecursively(dir, fileList = [], baseDir = dir) {
   if (!fs.existsSync(dir)) return fileList;
   const entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -100,7 +102,6 @@ function scanFilesRecursively(dir, fileList = [], baseDir = dir) {
       if (!IGNORE_FILES.has(entry.name)) {
         // Skip binary / image files
         const ext = path.extname(entry.name).toLowerCase();
-        const nonTextExts = ['.png', '.jpg', '.jpeg', '.gif', '.ico', '.pdf', '.webp', '.woff', '.woff2', '.ttf', '.eot', '.zip'];
         if (!nonTextExts.includes(ext)) {
           fileList.push({ fullPath, relPath });
         }
@@ -110,10 +111,7 @@ function scanFilesRecursively(dir, fileList = [], baseDir = dir) {
   return fileList;
 }
 
-export function evaluateSecrets(targetDir) {
-  const files = scanFilesRecursively(targetDir, [], targetDir);
-  const findings = [];
-
+function checkEnvironment(targetDir, findings) {
   // Check committed .env files
   const envFiles = ['.env', '.env.local', '.env.production'];
   for (const envFile of envFiles) {
@@ -129,7 +127,35 @@ export function evaluateSecrets(targetDir) {
       });
     }
   }
+}
 
+function scanLine(line, idx, relPath, findings) {
+  // Check each pattern
+  for (const pattern of SECRET_PATTERNS) {
+    if (pattern.regex.test(line)) {
+      // Check for false-positive dummy examples in docs or comments
+      const isDocExample = line.includes('ej.') || line.includes('example') || line.includes('dummy') || line.includes('CG-YYYY');
+      if (isDocExample && !pattern.isGateBreaker) continue;
+
+      findings.push({
+        id: pattern.id,
+        name: pattern.name,
+        file: relPath,
+        line: idx + 1,
+        snippet: '[REDACTED]',
+        severity: pattern.severity,
+        isGateBreaker: pattern.isGateBreaker,
+        description: pattern.description
+      });
+    }
+  }
+}
+
+export function evaluateSecrets(targetDir) {
+  const files = scanFilesRecursively(targetDir, [], targetDir);
+  const findings = [];
+
+  checkEnvironment(targetDir, findings);
   // Scan file contents
   for (const { fullPath, relPath } of files) {
     // Avoid self-scanning the detector rules file itself if evaluating own codebase
@@ -143,29 +169,12 @@ export function evaluateSecrets(targetDir) {
     }
 
     const lines = content.split('\n');
-    lines.forEach((line, idx) => {
-      // Check each pattern
-      for (const pattern of SECRET_PATTERNS) {
-        if (pattern.regex.test(line)) {
-          // Check for false-positive dummy examples in docs or comments
-          const isDocExample = line.includes('ej.') || line.includes('example') || line.includes('dummy') || line.includes('CG-YYYY');
-          if (isDocExample && !pattern.isGateBreaker) continue;
-
-          findings.push({
-            id: pattern.id,
-            name: pattern.name,
-            file: relPath,
-            line: idx + 1,
-            snippet: '[REDACTED]',
-            severity: pattern.severity,
-            isGateBreaker: pattern.isGateBreaker,
-            description: pattern.description
-          });
-        }
-      }
-    });
+    lines.forEach((line, idx) => scanLine(line, idx, relPath, findings));
   }
+  return summarizeSecrets(files, findings);
+}
 
+function summarizeSecrets(files, findings) {
   const gateBreakersActive = findings.filter(f => f.isGateBreaker).length;
   const criticalCount = findings.filter(f => f.severity === 'CRITICAL').length;
   const highCount = findings.filter(f => f.severity === 'HIGH').length;
