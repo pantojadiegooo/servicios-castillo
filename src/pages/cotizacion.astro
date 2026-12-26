@@ -180,8 +180,8 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
       </div>
     </section>
 
-    <script is:inline>
-      (function() {
+    <script is:inline type="module">
+        import { estimate, updateTermsUI, renderAmounts } from '/assets/js/quotation-view.js';
         let currentProjectId = null;
         let isRealQuotation = false;
 
@@ -248,96 +248,26 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
           }
         }
 
-        function updateTermsUI(isEngineering, isCare, isGate) {
-          const depositLabel = document.getElementById('q-deposit-label');
-          const depositNote = document.getElementById('q-deposit-note');
-          const balanceLabel = document.getElementById('q-balance-label');
-          const balanceNote = document.getElementById('q-balance-note');
-          const termsNotice = document.getElementById('q-terms-notice');
 
-          if (isCare) {
-            if (depositLabel) depositLabel.innerText = 'Cuota Mensual Estimada';
-            if (depositNote) depositNote.innerText = '(Póliza mensual recurrente sin plazo forzoso).';
-            if (balanceLabel) balanceLabel.innerText = 'Saldo Posterior';
-            if (balanceNote) balanceNote.innerText = '($0.00 MXN - Facturación mensual anticipada).';
-            if (termsNotice) {
-              termsNotice.style.display = 'block';
-              termsNotice.innerText = 'Castle Care se gestiona como suscripción recurrente con planes desde $590 MXN/mes (Basic $590, Pro $990, Enterprise $1,890 MXN/mes). No requiere anticipo de obra tradicional.';
-            }
-          } else if (isGate) {
-            if (depositLabel) depositLabel.innerText = 'Inversión Anual Base';
-            if (depositNote) depositNote.innerText = '(Licencia anual de runner CI/CD).';
-            if (balanceLabel) balanceLabel.innerText = 'Saldo Posterior';
-            if (balanceNote) balanceNote.innerText = '($0.00 MXN - Licencia anual liquidada al 100%).';
-            if (termsNotice) {
-              termsNotice.style.display = 'block';
-              termsNotice.innerText = 'Castle Gate CLI se contrata bajo licenciamiento anual desde $9,900 MXN/año según el nivel de política requerido (C1 a C6).';
-            }
-          } else if (isEngineering) {
-            if (depositLabel) depositLabel.innerText = 'Pago Único Requerido (100%)';
-            if (depositNote) depositNote.innerText = '(Liquidación total previa al inicio de ingeniería).';
-            if (balanceLabel) balanceLabel.innerText = 'Saldo Posterior (0%)';
-            if (balanceNote) balanceNote.innerText = '($0.00 MXN - Sin saldos pendientes contra entrega).';
-            if (termsNotice) {
-              termsNotice.style.display = 'block';
-              termsNotice.innerText = 'La capacidad de ingeniería se reserva después de confirmar el pago y recibir accesos e insumos necesarios.';
-            }
-          } else {
-            if (depositLabel) depositLabel.innerText = 'Anticipo Requerido (50%)';
-            if (depositNote) depositNote.innerText = '(Para reserva de capacidad e inicio de trabajos).';
-            if (balanceLabel) balanceLabel.innerText = 'Finiquito contra Entrega (50%)';
-            if (balanceNote) balanceNote.innerText = '(Tras validación de preentrega con Castle Gate).';
-            if (termsNotice) {
-              termsNotice.style.display = 'none';
-            }
-          }
-        }
 
         function renderRealQuotation(q) {
           currentProjectId = q.project_id;
           isRealQuotation = true;
 
-          document.getElementById('q-id').innerText = q.project_id;
-          document.getElementById('q-project-name').innerText = q.project_name || 'Desarrollo de Plataforma Web';
-          document.getElementById('q-client-name').innerText = 'Cliente: ' + (q.business_name || q.contact_name);
-          document.getElementById('q-valid-until').innerText = q.valid_until_date
-            ? new Date(q.valid_until_date).toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' })
-            : '15 Días Naturales';
-          document.getElementById('q-version').innerText = 'Versión: v' + (q.version_number || '1.0');
-          document.getElementById('q-scope').innerText = q.scope_description;
+          showQuoteHeader(q);
 
           const serviceId = String(q.service_package_id || '').toLowerCase();
           const isEngineering = ['checkup', 'emergency', 'rescue', 'audit'].includes(serviceId) || String(q.service_type || '').toUpperCase() === 'SPECIALIZED_SERVICE';
           const totalVal = Number(q.total_mxn || 0);
-          const depositVal = isEngineering ? totalVal : Math.round((totalVal / 2) * 100) / 100;
-          const balanceVal = isEngineering ? 0 : Math.round((totalVal - depositVal) * 100) / 100;
+          renderAmounts(q.subtotal_mxn || 0, totalVal, isEngineering);
+          showTax(q);
 
-          document.getElementById('q-subtotal').innerText = '$' + Number(q.subtotal_mxn || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 }) + ' MXN';
-          const taxRow = document.getElementById('q-tax-row');
-          const taxVal = Number(q.tax_amount_mxn || 0);
-          if (taxVal > 0) {
-            if (taxRow) taxRow.style.display = 'flex';
-            document.getElementById('q-tax').innerText = '$' + taxVal.toLocaleString('es-MX', { minimumFractionDigits: 2 }) + ' MXN';
-          } else {
-            if (taxRow) taxRow.style.display = 'none';
-          }
-          document.getElementById('q-total').innerText = '$' + totalVal.toLocaleString('es-MX', { minimumFractionDigits: 2 }) + ' MXN';
-          document.getElementById('q-deposit').innerText = '$' + depositVal.toLocaleString('es-MX', { minimumFractionDigits: 2 }) + ' MXN';
-          document.getElementById('q-balance').innerText = '$' + balanceVal.toLocaleString('es-MX', { minimumFractionDigits: 2 }) + ' MXN';
 
           updateTermsUI(isEngineering, false, false);
 
           if (demoNotice) demoNotice.style.display = 'none';
 
-          if (q.is_accepted === 1) {
-            acceptForm.style.display = 'none';
-            alreadyAcceptedAlert.style.display = 'block';
-            document.getElementById('accepted-date').innerText = q.accepted_at ? new Date(q.accepted_at).toLocaleString('es-MX') : 'Fecha registrada';
-            document.getElementById('accepted-state').innerText = q.project_state || 'PAYMENT_PENDING';
-          } else {
-            acceptForm.style.display = 'block';
-            alreadyAcceptedAlert.style.display = 'none';
-          }
+          showAcceptance(q);
 
           quotationCard.style.display = 'block';
           quotationCard.scrollIntoView({ behavior: 'smooth' });
@@ -347,117 +277,20 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
           currentProjectId = null;
           isRealQuotation = false;
 
-          let subtotal = 12500;
-          let projName = 'Plataforma Corporativa Living Glass (Castle Gold)';
-          let scope = 'Desarrollo integral de plataforma web corporativa con Astro SSG, arquitectura de componentes Living Glass, optimización Core Web Vitals, accesibilidad WCAG 2.1 AA y certificación formal mediante Castle Gate CQS v1.1.';
-          let packageParam = 'Castle Gold ($12,500 MXN)';
-          let isEngineering = false;
-          let isCare = false;
-          let isGate = false;
-          let customCtaHref = null;
-
-          if (packageHint) {
-            const p = String(packageHint).toLowerCase();
-            if (p.includes('iron')) {
-              subtotal = 2800;
-              projName = 'Sitio Web Esencial de Alta Velocidad (Castle Iron)';
-              scope = 'Desarrollo de sitio web one-page esencial, arquitectura limpia, certificado SSL, optimización de carga y certificación Castle Gate C1.';
-              packageParam = 'Castle Iron ($2,800 MXN)';
-            } else if (p.includes('bronze')) {
-              subtotal = 4500;
-              projName = 'Landing Page Comercial de Alta Conversión (Castle Bronze)';
-              scope = 'Desarrollo de landing comercial de hasta 5 secciones, formulario de captura, optimización de velocidad y certificación Castle Gate C1.';
-              packageParam = 'Castle Bronze ($4,500 MXN)';
-            } else if (p.includes('silver')) {
-              subtotal = 7500;
-              projName = 'Portal Web Corporativo Multi-página (Castle Silver)';
-              scope = 'Desarrollo de sitio web corporativo de hasta 5 páginas, estructura SEO on-page, diseño modular y certificación Castle Gate C1.';
-              packageParam = 'Castle Silver ($7,500 MXN)';
-            } else if (p.includes('platinum')) {
-              subtotal = 24500;
-              projName = 'Plataforma Integrada con Pagos y CRM (Castle Platinum)';
-              scope = 'Desarrollo de plataforma web de hasta 15 páginas, integración de pasarelas de pago (Stripe/Mercado Pago), webhooks para CRM y hardening de seguridad.';
-              packageParam = 'Castle Platinum ($24,500 MXN)';
-            } else if (p.includes('diamond') || p.includes('medida') || p.includes('avanzado')) {
-              subtotal = 40000;
-              projName = 'Ingeniería de Software a la Medida (Castle Diamond)';
-              scope = 'Desarrollo de arquitectura de software personalizada por sprints, módulos operativos, portales con roles RBAC y gobernanza continua Castle Gate C4/C5.';
-              packageParam = 'Castle Diamond (Desde $40,000 MXN)';
-            } else if (p.includes('checkup')) {
-              subtotal = 8900;
-              projName = 'Diagnóstico Técnico Ágil 72h (Castle Checkup)';
-              scope = 'Auditoría ágil de repositorio en 72 horas: escaneo de vulnerabilidades, fuga de credenciales, Core Web Vitals y sesión de entrega ejecutiva (100% bonificable).';
-              packageParam = 'Castle Checkup ($8,900 MXN)';
-              isEngineering = true;
-            } else if (p.includes('audit')) {
-              subtotal = 19900;
-              projName = 'Auditoría Técnica Profunda y Due Diligence (Castle Audit)';
-              scope = 'Evaluación exhaustiva de arquitectura, modelo de riesgos de seguridad, análisis estático y roadmap de remediación con reporte ejecutivo.';
-              packageParam = 'Castle Audit (Desde $19,900 MXN)';
-              isEngineering = true;
-            } else if (p.includes('emergency') || p.includes('urgencia')) {
-              subtotal = 5900;
-              projName = 'Atención de Contingencias Técnicas (Castle Emergency)';
-              scope = 'Intervención técnica inmediata para resolución de fallas críticas en producción y mitigación de riesgos.';
-              packageParam = 'Castle Emergency ($5,900 MXN)';
-              isEngineering = true;
-            } else if (p.includes('rescue')) {
-              subtotal = 6900;
-              projName = 'Intervención y Rescate de Código (Castle Rescue)';
-              scope = 'Refactorización, estabilización y corrección de código heredado o con problemas de arquitectura.';
-              packageParam = 'Castle Rescue (Desde $6,900 MXN)';
-              isEngineering = true;
-            } else if (p.includes('care') || p.includes('cuidado') || p.includes('soporte') || p.includes('mantenimiento')) {
-              subtotal = 590;
-              projName = 'Póliza Mensual de Continuidad (Castle Care)';
-              scope = 'Supervisión continua 24/7 de disponibilidad, monitoreo SSL, actualización periódica de dependencias y parches preventivos (Planes: Basic $590, Pro $990, Enterprise $1,890 MXN/mes).';
-              packageParam = 'Castle Care (Desde $590 MXN/mes)';
-              isCare = true;
-              customCtaHref = `/contacto?necesidad=cuidado&paquete=${encodeURIComponent('Castle Care (Desde $590 MXN/mes)')}`;
-            } else if (p.includes('gate') || p.includes('cqs') || p.includes('cli') || p.includes('licencia') || p.includes('gobernanza')) {
-              subtotal = 9900;
-              projName = 'Licencia Anual Castle Gate CLI (CQS v1.1)';
-              scope = 'Licencia anual del motor de verificación determinista de 65 controles CQS v1.1 para integración en runners privados de CI/CD (Tarifa base desde $9,900 MXN/año con políticas C1 a C6).';
-              packageParam = 'Castle Gate CLI ($9,900 MXN/año)';
-              isGate = true;
-              customCtaHref = `/contacto?necesidad=gate&paquete=${encodeURIComponent('Castle Gate CLI ($9,900 MXN/año)')}`;
-            }
-          }
+          const {subtotal, projName, scope, packageParam, isEngineering, isCare, isGate, customCtaHref} = estimate(packageHint);
 
           const taxRowDemo = document.getElementById('q-tax-row');
           if (taxRowDemo) taxRowDemo.style.display = 'none';
 
-          const total = subtotal;
-          let deposit = isEngineering ? total : Math.round((total / 2) * 100) / 100;
-          let balance = isEngineering ? 0 : Math.round((total - deposit) * 100) / 100;
+          renderAmounts(subtotal, subtotal, isEngineering || isCare || isGate);
 
-          if (isCare || isGate) {
-            deposit = total;
-            balance = 0;
-          }
+          showEstimateHeader(projName, scope);
 
-          document.getElementById('q-id').innerText = 'ESTIMACIÓN ORIENTATIVA';
-          document.getElementById('q-project-name').innerText = projName;
-          document.getElementById('q-client-name').innerText = 'Estimación para Consulta Comercial';
-          document.getElementById('q-valid-until').innerText = 'Referencia Pública';
-          document.getElementById('q-version').innerText = 'Demostración v1.0';
-          document.getElementById('q-scope').innerText = scope;
 
-          document.getElementById('q-subtotal').innerText = '$' + Number(subtotal).toLocaleString('es-MX', { minimumFractionDigits: 2 }) + ' MXN';
-          document.getElementById('q-total').innerText = '$' + Number(total).toLocaleString('es-MX', { minimumFractionDigits: 2 }) + ' MXN';
-          document.getElementById('q-deposit').innerText = '$' + Number(deposit).toLocaleString('es-MX', { minimumFractionDigits: 2 }) + ' MXN';
-          document.getElementById('q-balance').innerText = '$' + Number(balance).toLocaleString('es-MX', { minimumFractionDigits: 2 }) + ' MXN';
 
           updateTermsUI(isEngineering, isCare, isGate);
 
-          if (acceptForm) acceptForm.style.display = 'none';
-          if (alreadyAcceptedAlert) alreadyAcceptedAlert.style.display = 'none';
-          if (demoNotice) {
-            demoNotice.style.display = 'block';
-            if (demoContactCta) {
-              demoContactCta.href = customCtaHref || `/contacto?paquete=${encodeURIComponent(packageParam)}`;
-            }
-          }
+          showEstimateNotice(customCtaHref, packageParam);
 
           quotationCard.style.display = 'block';
           quotationCard.scrollIntoView({ behavior: 'smooth' });
@@ -484,6 +317,64 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
             btnAccept.innerText = 'Formalizando Aceptación...';
           }
 
+          await sendAcceptance(name, email, btnAccept, originalText);
+        });
+
+        function showQuoteHeader(q) {
+          document.getElementById('q-id').innerText = q.project_id;
+          document.getElementById('q-project-name').innerText = q.project_name || 'Desarrollo de Plataforma Web';
+          document.getElementById('q-client-name').innerText = 'Cliente: ' + (q.business_name || q.contact_name);
+          document.getElementById('q-valid-until').innerText = q.valid_until_date
+            ? new Date(q.valid_until_date).toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' })
+            : '15 Días Naturales';
+          document.getElementById('q-version').innerText = 'Versión: v' + (q.version_number || '1.0');
+          document.getElementById('q-scope').innerText = q.scope_description;
+        }
+
+        function showTax(q) {
+          const taxRow = document.getElementById('q-tax-row');
+          const taxVal = Number(q.tax_amount_mxn || 0);
+          if (taxVal > 0) {
+            if (taxRow) taxRow.style.display = 'flex';
+            document.getElementById('q-tax').innerText = '$' + taxVal.toLocaleString('es-MX', { minimumFractionDigits: 2 }) + ' MXN';
+          } else {
+            if (taxRow) taxRow.style.display = 'none';
+          }
+        }
+
+        function showAcceptance(q) {
+          if (q.is_accepted === 1) {
+            acceptForm.style.display = 'none';
+            alreadyAcceptedAlert.style.display = 'block';
+            document.getElementById('accepted-date').innerText = q.accepted_at ? new Date(q.accepted_at).toLocaleString('es-MX') : 'Fecha registrada';
+            document.getElementById('accepted-state').innerText = q.project_state || 'PAYMENT_PENDING';
+          } else {
+            acceptForm.style.display = 'block';
+            alreadyAcceptedAlert.style.display = 'none';
+          }
+        }
+
+        function showEstimateHeader(projName, scope) {
+          document.getElementById('q-id').innerText = 'ESTIMACIÓN ORIENTATIVA';
+          document.getElementById('q-project-name').innerText = projName;
+          document.getElementById('q-client-name').innerText = 'Estimación para Consulta Comercial';
+          document.getElementById('q-valid-until').innerText = 'Referencia Pública';
+          document.getElementById('q-version').innerText = 'Demostración v1.0';
+          document.getElementById('q-scope').innerText = scope;
+        }
+
+        function showEstimateNotice(customCtaHref, packageParam) {
+          if (acceptForm) acceptForm.style.display = 'none';
+          if (alreadyAcceptedAlert) alreadyAcceptedAlert.style.display = 'none';
+          if (demoNotice) {
+            demoNotice.style.display = 'block';
+            if (demoContactCta) {
+              demoContactCta.href = customCtaHref || `/contacto?paquete=${encodeURIComponent(packageParam)}`;
+            }
+          }
+        }
+
+        async function sendAcceptance(name, email, btnAccept, originalText) {
           try {
             const response = await fetch(getApiUrl(`/api/quotations/${encodeURIComponent(currentProjectId)}/accept`), {
               method: 'POST',
@@ -498,7 +389,9 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
               try {
                 const errData = await response.json();
                 if (errData && errData.message) errDetail = errData.message;
-              } catch (_) {}
+              } catch {
+                errDetail = 'No se pudo confirmar la aceptación. Verifica el estado de la cotización antes de volver a intentarlo.';
+              }
               showAcceptError(errDetail + ' Por favor verifica tus datos o contáctanos directamente a contacto@grupocastillo.lat.');
               if (btnAccept) {
                 btnAccept.disabled = false;
@@ -512,8 +405,7 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
               btnAccept.innerText = originalText;
             }
           }
-        });
-      })();
+        }
     </script>
   </main>
 </BaseLayout>

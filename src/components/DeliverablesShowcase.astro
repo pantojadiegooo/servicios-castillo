@@ -294,69 +294,72 @@ const visibleDemos = deliverableDemos.filter(demo => demo.isAvailable);
     const tabs = Array.from(tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
     const panels = Array.from(document.querySelectorAll<HTMLElement>('.showcase-panel'));
 
-    function activateTab(selectedTab: HTMLButtonElement, setFocus = true) {
-      const targetId = selectedTab.getAttribute('data-target');
-      if (!targetId) return;
-
-      tabs.forEach((tab) => {
-        const isSelected = tab === selectedTab;
-        tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
-        tab.setAttribute('tabindex', isSelected ? '0' : '-1');
-      });
-
-      panels.forEach((panel) => {
-        const isTarget = panel.id === `demo-panel-${targetId}`;
-        panel.setAttribute('aria-hidden', isTarget ? 'false' : 'true');
-        panel.style.display = isTarget ? 'block' : 'none';
-      });
-
-      if (setFocus) {
-        selectedTab.focus();
-      }
-    }
+    const select = (tab: HTMLButtonElement, focus = true) => activateTab(tabs, panels, tab, focus);
 
     // Eventos de click
     tabs.forEach((tab) => {
       tab.addEventListener('click', () => {
-        activateTab(tab, false);
+        select(tab, false);
       });
     });
 
     // Navegación por teclado (Flechas, Home, End)
-    tablist.addEventListener('keydown', (e: KeyboardEvent) => {
-      const activeElement = document.activeElement as HTMLButtonElement;
-      const currentIndex = tabs.indexOf(activeElement);
-      if (currentIndex === -1) return;
-
-      let nextIndex = -1;
-
-      switch (e.key) {
-        case 'ArrowRight':
-        case 'ArrowDown':
-          e.preventDefault();
-          nextIndex = (currentIndex + 1) % tabs.length;
-          break;
-        case 'ArrowLeft':
-        case 'ArrowUp':
-          e.preventDefault();
-          nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
-          break;
-        case 'Home':
-          e.preventDefault();
-          nextIndex = 0;
-          break;
-        case 'End':
-          e.preventDefault();
-          nextIndex = tabs.length - 1;
-          break;
-      }
-
-      if (nextIndex !== -1) {
-        activateTab(tabs[nextIndex], true);
-      }
-    });
+    tablist.addEventListener('keydown', (event) => navigateTabs(event, tabs, select));
   }
 
+        function activateTab(tabs: HTMLButtonElement[], panels: HTMLElement[], selectedTab: HTMLButtonElement, setFocus = true) {
+          const targetId = selectedTab.getAttribute('data-target');
+          if (!targetId) return;
+
+          tabs.forEach((tab) => {
+            const isSelected = tab === selectedTab;
+            tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+            tab.setAttribute('tabindex', isSelected ? '0' : '-1');
+          });
+
+          panels.forEach((panel) => {
+            const isTarget = panel.id === `demo-panel-${targetId}`;
+            panel.setAttribute('aria-hidden', isTarget ? 'false' : 'true');
+            panel.style.display = isTarget ? 'block' : 'none';
+          });
+
+          if (setFocus) {
+            selectedTab.focus();
+          }
+        }
+
+        function navigateTabs(e: KeyboardEvent, tabs: HTMLButtonElement[], select: (tab: HTMLButtonElement) => void) {
+          const activeElement = document.activeElement as HTMLButtonElement;
+          const currentIndex = tabs.indexOf(activeElement);
+          if (currentIndex === -1) return;
+
+          let nextIndex = -1;
+
+          switch (e.key) {
+            case 'ArrowRight':
+            case 'ArrowDown':
+              e.preventDefault();
+              nextIndex = (currentIndex + 1) % tabs.length;
+              break;
+            case 'ArrowLeft':
+            case 'ArrowUp':
+              e.preventDefault();
+              nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+              break;
+            case 'Home':
+              e.preventDefault();
+              nextIndex = 0;
+              break;
+            case 'End':
+              e.preventDefault();
+              nextIndex = tabs.length - 1;
+              break;
+          }
+
+          if (nextIndex !== -1) {
+            select(tabs[nextIndex]);
+          }
+        }
   // Inicialización compatible con Astro SPA / View Transitions y carga estándar
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', setupDeliverablesShowcase);

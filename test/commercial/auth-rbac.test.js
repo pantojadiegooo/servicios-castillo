@@ -19,6 +19,31 @@ test('Auth & RBAC — Flujo OTP passwordless y aislamiento de proyecto', async (
   const authService = new AuthService(db, auditService);
   const projectService = new ProjectService(db, auditService);
 
+  seedCustomer(db);
+
+  const verifyRes = authenticate(authService);
+
+  assertProjectIsolation(db, authService, verifyRes);
+
+  assertRoleCapabilities();
+
+  // 11. Revocación de sesión
+  authService.revokeSession(verifyRes.sessionToken);
+  assert.equal(authService.validateSession(verifyRes.sessionToken), null, 'Token revocado debe retornar null');
+
+  // 12. Token inválido
+  assert.equal(authService.validateSession('token_totalmente_invalido'), null);
+
+  assertRestrictedTransitions(projectService);
+
+  // 15. Extracción de token de sesión vía Cookie HttpOnly en Router
+  const router = new CommercialApiRouter({ authService, projectService });
+  assertCredentialSources(router);
+
+  await assertHealth(router);
+});
+
+function seedCustomer(db) {
   // 1. Crear cliente y proyecto de prueba
   db.prepare(`
     INSERT INTO clients (id, business_name, contact_name, contact_email)
@@ -29,7 +54,9 @@ test('Auth & RBAC — Flujo OTP passwordless y aislamiento de proyecto', async (
     INSERT INTO projects (id, client_id, service_package_id, service_type, name, state)
     VALUES ('GC-Q-2026-000100', 'cli_test_1', 'gold', 'BUILD_PACKAGE', 'Portal Innova', 'QUOTED')
   `).run();
+}
 
+function authenticate(authService) {
   // 2. Solicitar OTP
   const otpRes = authService.requestOtp('ana@innova.com', 'GC-Q-2026-000100');
   assert.equal(otpRes.success, true);
@@ -46,7 +73,10 @@ test('Auth & RBAC — Flujo OTP passwordless y aislamiento de proyecto', async (
   assert.ok(verifyRes.sessionToken);
   assert.equal(verifyRes.user.role, ROLES.CLIENTE);
   assert.equal(verifyRes.user.email, 'ana@innova.com');
+  return verifyRes;
+}
 
+function assertProjectIsolation(db, authService, verifyRes) {
   // 5. Validar sesión
   const session = authService.validateSession(verifyRes.sessionToken);
   assert.ok(session);
@@ -80,7 +110,9 @@ test('Auth & RBAC — Flujo OTP passwordless y aislamiento de proyecto', async (
     authService.enforceProjectIsolation(adminSession, 'GC-Q-2026-000100');
     authService.enforceProjectIsolation(adminSession, 'GC-Q-2026-000200');
   });
+}
 
+function assertRoleCapabilities() {
   // 10. Matriz de capacidades RBAC
   assert.equal(hasCapability(ROLES.CLIENTE, CAPABILITIES.ACCEPT_QUOTATION), true);
   assert.equal(hasCapability(ROLES.CLIENTE, CAPABILITIES.AUTHORIZE_STATE_TRANSITION), false);
@@ -88,14 +120,9 @@ test('Auth & RBAC — Flujo OTP passwordless y aislamiento de proyecto', async (
   assert.equal(hasCapability(ROLES.INGENIERO, CAPABILITIES.VERIFY_PAYMENT_MANUAL), false);
   assert.equal(hasCapability(ROLES.ADMINISTRACION, CAPABILITIES.VERIFY_PAYMENT_MANUAL), true);
   assert.equal(hasCapability(ROLES.ADMINISTRACION, CAPABILITIES.AUTHORIZE_STATE_TRANSITION), true);
+}
 
-  // 11. Revocación de sesión
-  authService.revokeSession(verifyRes.sessionToken);
-  assert.equal(authService.validateSession(verifyRes.sessionToken), null, 'Token revocado debe retornar null');
-
-  // 12. Token inválido
-  assert.equal(authService.validateSession('token_totalmente_invalido'), null);
-
+function assertRestrictedTransitions(projectService) {
   // 13. Ingeniero no puede autorizar transiciones de estado directamente
   const engineerActor = { userId: 'usr_eng_01', role: ROLES.INGENIERO, ip: '127.0.0.1' };
   assert.throws(() => {
@@ -107,15 +134,17 @@ test('Auth & RBAC — Flujo OTP passwordless y aislamiento de proyecto', async (
   assert.throws(() => {
     projectService.transitionState('GC-Q-2026-000100', 'CANCELLED', clientActor, 'Intento de cancelación por cliente');
   }, /El rol CLIENTE no tiene autorización/);
+}
 
-  // 15. Extracción de token de sesión vía Cookie HttpOnly en Router
-  const router = new CommercialApiRouter({ authService, projectService });
+function assertCredentialSources(router) {
   const mockReqBearer = { headers: { authorization: 'Bearer token_123' } };
   assert.equal(router.extractSessionToken(mockReqBearer), 'token_123');
 
   const mockReqCookie = { headers: { cookie: 'other=abc; gc_session=cookie_token_456; pref=dark' } };
   assert.equal(router.extractSessionToken(mockReqCookie), 'cookie_token_456');
+}
 
+async function assertHealth(router) {
   // 16. Health check responde 200 con status ok y database ok
   let healthStatusCode = 0;
   let healthBody = null;
@@ -133,4 +162,4 @@ test('Auth & RBAC — Flujo OTP passwordless y aislamiento de proyecto', async (
   assert.equal(healthStatusCode, 200);
   assert.equal(healthBody.status, 'ok');
   assert.equal(healthBody.database, 'ok');
-});
+}

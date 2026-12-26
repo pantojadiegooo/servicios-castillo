@@ -1,166 +1,92 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+
+function inspectManifest(pkgPath, record) {
+  if (!fs.existsSync(pkgPath)) {
+    record('DEP-01', 'Manifest Existence', 'package.json must exist in repository root', 'CRITICAL', 50);
+    return;
+  }
+  let pkg;
+  try {
+    pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    if (!pkg || typeof pkg !== 'object' || Array.isArray(pkg)) throw new TypeError();
+  } catch {
+    record('DEP-01-PARSE', 'Manifest JSON Syntax', 'package.json is unreadable or malformed', 'CRITICAL', 50);
+    return;
+  }
+  if (!pkg.engines?.node) {
+    record('DEP-05', 'Engine Runtime Pinning', 'engines.node is recommended for reproducible builds', 'LOW', 5);
+  }
+  for (const [name, version] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
+    if (typeof version === 'string' && (/^(git:\/\/|github:)/.test(version) || (version.startsWith('git+') && !version.includes('#')))) {
+      record('DEP-04', 'Unpinned Git Dependency', `Dependency "${name}" uses an unpinned git URI`, 'MEDIUM', 10);
+    }
+  }
+}
+
+export function parseAudit(result) {
+  if (result.error || result.signal || ![0, 1].includes(result.status)) return null;
+  try {
+    const report = JSON.parse(result.stdout);
+    const counts = report.metadata?.vulnerabilities;
+    if (report.error || !counts) return null;
+    const values = ['info', 'low', 'moderate', 'high', 'critical'].map(k => counts[k]);
+    if (!values.every(n => Number.isSafeInteger(n) && n >= 0)) return null;
+    if (values.reduce((sum, n) => sum + n, 0) !== counts.total) return null;
+    if (result.status === 1 && counts.total === 0) return null;
+    return counts;
+  } catch {
+    return null;
+  }
+}
+
+function inspectAudit(targetDir, record) {
+  const args = ['audit', '--json', '--ignore-scripts', '--package-lock-only', '--include=dev', '--include=optional', '--include=peer'];
+  const windows = process.platform === 'win32';
+  const result = spawnSync(windows ? 'cmd.exe' : 'npm', windows ? ['/d', '/c', 'npm', ...args] : args,
+    { cwd: targetDir, encoding: 'utf8', timeout: 60000, maxBuffer: 16 * 1024 * 1024 });
+  const counts = parseAudit(result);
+  if (!counts) {
+    record('DEP-03-INVALID', 'Audit unavailable', 'npm audit did not produce a valid report', 'CRITICAL', 100);
+    return;
+  }
+  if (counts.critical) {
+    record('DEP-03-CRIT', 'Critical CVE Vulnerabilities', `Found ${counts.critical} critical vulnerabilities in npm audit`, 'CRITICAL', counts.critical * 30);
+  }
+  if (counts.high) {
+    record('DEP-03-HIGH', 'High Severity CVE Vulnerabilities', `Found ${counts.high} high severity vulnerabilities in npm audit`, 'HIGH', counts.high * 15);
+  }
+}
 
 export function evaluateDependencies(targetDir, options = {}) {
   const findings = [];
   let score = 100;
-  let gateBreakersActive = 0;
-
+  function record(id, name, rule, severity, penalty) {
+    findings.push({ id, name, rule, severity, isGateBreaker: severity === 'CRITICAL' });
+    score = Math.max(0, score - penalty);
+  }
   const pkgPath = path.join(targetDir, 'package.json');
-  const lockNpm = path.join(targetDir, 'package-lock.json');
-  const lockPnpm = path.join(targetDir, 'pnpm-lock.yaml');
-  const lockYarn = path.join(targetDir, 'yarn.lock');
-
-  // DEP-01: Manifest existence
-  if (!fs.existsSync(pkgPath)) {
-    // If not a JS project, check if other manifest exists
-    findings.push({
-      id: 'DEP-01',
-      name: 'Manifest Existence',
-      rule: 'package.json or manifest must exist in repository root',
-      severity: 'CRITICAL',
-      isGateBreaker: true
-    });
-    gateBreakersActive++;
-    score -= 50;
-  } else {
-    try {
-      const pkgContent = fs.readFileSync(pkgPath, 'utf8');
-      const pkg = JSON.parse(pkgContent);
-
-      // DEP-05: Node Engine check
-      if (!pkg.engines || !pkg.engines.node) {
-        findings.push({
-          id: 'DEP-05',
-          name: 'Engine Runtime Pinning',
-          rule: 'engines.node is recommended for reproducible builds',
-          severity: 'LOW',
-          isGateBreaker: false
-        });
-        score -= 5;
-      }
-
-      // DEP-04: Check for unpinned git dependencies
-      const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
-      for (const [depName, version] of Object.entries(deps)) {
-        if (typeof version === 'string' && (version.startsWith('git://') || version.startsWith('github:') || (version.startsWith('git+') && !version.includes('#')))) {
-          findings.push({
-            id: 'DEP-04',
-            name: 'Unpinned Git Dependency',
-            rule: `Dependency "${depName}" uses unpinned git URI: ${version}`,
-            severity: 'MEDIUM',
-            isGateBreaker: false
-          });
-          score -= 10;
-        }
-      }
-    } catch {
-      findings.push({
-        id: 'DEP-01-PARSE',
-        name: 'Manifest JSON Syntax',
-        rule: 'package.json is malformed JSON',
-        severity: 'CRITICAL',
-        isGateBreaker: true
-      });
-      gateBreakersActive++;
-      score -= 50;
-    }
-  }
-
-  // DEP-02: Lockfile existence
-  const hasLockfile = fs.existsSync(lockNpm) || fs.existsSync(lockPnpm) || fs.existsSync(lockYarn);
+  const hasManifest = fs.existsSync(pkgPath);
+  const hasLockfile = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock'].some(file => fs.existsSync(path.join(targetDir, file)));
+  inspectManifest(pkgPath, record);
   if (!hasLockfile) {
-    findings.push({
-      id: 'DEP-02',
-      name: 'Lockfile Integrity',
-      rule: 'Deterministic lockfile (package-lock.json / pnpm-lock.yaml / yarn.lock) is required',
-      severity: 'HIGH',
-      isGateBreaker: false
-    });
-    score -= 25;
+    record('DEP-02', 'Lockfile Integrity', 'Deterministic lockfile (package-lock.json / pnpm-lock.yaml / yarn.lock) is required', 'HIGH', 25);
+  } else if (hasManifest && !options.skipAudit) {
+    inspectAudit(targetDir, record);
   }
+  return dependencyReport(findings, score, hasManifest, hasLockfile);
+}
 
-  // DEP-03: Dependency Vulnerability Audit
-  if (fs.existsSync(pkgPath) && hasLockfile && !options.skipAudit) {
-    try {
-      const auditCmd = process.platform === 'win32' ? 'cmd /c "npm audit --json"' : 'npm audit --json';
-      const output = execSync(auditCmd, { cwd: targetDir, encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'], timeout: 15000 });
-      const audit = JSON.parse(output);
-      if (audit.metadata && audit.metadata.vulnerabilities) {
-        const { critical = 0, high = 0 } = audit.metadata.vulnerabilities;
-        if (critical > 0) {
-          findings.push({
-            id: 'DEP-03-CRIT',
-            name: 'Critical CVE Vulnerabilities',
-            rule: `Found ${critical} critical vulnerabilities in npm audit`,
-            severity: 'CRITICAL',
-            isGateBreaker: true
-          });
-          gateBreakersActive++;
-          score -= critical * 30;
-        }
-        if (high > 0) {
-          findings.push({
-            id: 'DEP-03-HIGH',
-            name: 'High Severity CVE Vulnerabilities',
-            rule: `Found ${high} high severity vulnerabilities in npm audit`,
-            severity: 'HIGH',
-            isGateBreaker: false
-          });
-          score -= high * 15;
-        }
-      }
-    } catch (e) {
-      // If npm audit returns non-zero code because vulnerabilities exist, parse stdout if available
-      if (e.stdout) {
-        try {
-          const audit = JSON.parse(e.stdout.toString());
-          if (audit.metadata && audit.metadata.vulnerabilities) {
-            const { critical = 0, high = 0 } = audit.metadata.vulnerabilities;
-            if (critical > 0) {
-              findings.push({
-                id: 'DEP-03-CRIT',
-                name: 'Critical CVE Vulnerabilities',
-                rule: `Found ${critical} critical vulnerabilities in npm audit`,
-                severity: 'CRITICAL',
-                isGateBreaker: true
-              });
-              gateBreakersActive++;
-              score -= critical * 30;
-            }
-            if (high > 0) {
-              findings.push({
-                id: 'DEP-03-HIGH',
-                name: 'High Severity CVE Vulnerabilities',
-                rule: `Found ${high} high severity vulnerabilities in npm audit`,
-                severity: 'HIGH',
-                isGateBreaker: false
-              });
-              score -= high * 15;
-            }
-          }
-        } catch {
-          // Ignore parse errors on test fixtures
-        }
-      }
-    }
-  }
-
-  if (score < 0) score = 0;
-  const passed = gateBreakersActive === 0 && score >= 70;
-
+function dependencyReport(findings, score, hasManifest, hasLockfile) {
+  const gateBreakersActive = findings.filter(finding => finding.isGateBreaker).length;
   return {
     domainId: 'DOM-02',
     domainName: 'Dependency & Supply Chain Health',
     score,
-    status: passed ? 'PASS' : 'FAIL',
+    status: gateBreakersActive === 0 && score >= 70 ? 'PASS' : 'FAIL',
     gateBreakersActive,
     findings,
-    summary: {
-      hasManifest: fs.existsSync(pkgPath),
-      hasLockfile,
-      issuesCount: findings.length
-    }
+    summary: { hasManifest, hasLockfile, issuesCount: findings.length }
   };
 }

@@ -1,3 +1,4 @@
+import { domainReport } from './domain-report.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -18,10 +19,71 @@ function findHtmlFiles(dir, list = [], baseDir = dir) {
   return list;
 }
 
+function checkMetadata(content, relPath, findings) {
+  let penalty = 0;
+  // SEO-01: Canonical tag
+  if (relPath.endsWith('.html')) {
+    if (!content.includes('rel="canonical"') && !content.includes("rel='canonical'")) {
+      findings.push({
+        id: 'SEO-01-CANONICAL',
+        name: 'Missing Canonical Tag',
+        file: relPath,
+        rule: 'Every indexable page must declare a canonical URL',
+        severity: 'HIGH',
+        isGateBreaker: false
+      });
+      penalty += 8;
+    }
+
+    // SEO-02: Open Graph tags
+    if (!content.includes('og:title') || !content.includes('og:description')) {
+      findings.push({
+        id: 'SEO-02-OG',
+        name: 'Missing OpenGraph Tags',
+        file: relPath,
+        rule: 'Page is missing required OpenGraph metadata tags (og:title, og:description)',
+        severity: 'MEDIUM',
+        isGateBreaker: false
+      });
+      penalty += 6;
+    }
+  }
+  return penalty;
+}
+
+function hasResource(dir, file) {
+  return ['public', 'dist', '.'].some(subdir => fs.existsSync(path.join(dir, subdir, file)));
+}
+
+function checkCrawlers(hasSitemap, hasRobots, findings) {
+  let penalty = 0;
+  if (!hasSitemap) {
+    findings.push({
+      id: 'SEO-03-SITEMAP',
+      name: 'Missing XML Sitemap',
+      rule: 'sitemap.xml is recommended for search index discovery',
+      severity: 'LOW',
+      isGateBreaker: false
+    });
+    penalty += 5;
+  }
+
+  if (!hasRobots) {
+    findings.push({
+      id: 'SEO-04-ROBOTS',
+      name: 'Missing robots.txt',
+      rule: 'robots.txt is recommended to control crawler access',
+      severity: 'LOW',
+      isGateBreaker: false
+    });
+    penalty += 5;
+  }
+  return penalty;
+}
+
 export function evaluateSeoGovernance(targetDir) {
   const findings = [];
   let score = 100;
-  let gateBreakersActive = 0;
 
   const distDir = path.join(targetDir, 'dist');
   const searchDir = fs.existsSync(distDir) ? distDir : targetDir;
@@ -37,80 +99,15 @@ export function evaluateSeoGovernance(targetDir) {
       continue;
     }
 
-    // SEO-01: Canonical tag
-    if (relPath.endsWith('.html')) {
-      if (!content.includes('rel="canonical"') && !content.includes("rel='canonical'")) {
-        findings.push({
-          id: 'SEO-01-CANONICAL',
-          name: 'Missing Canonical Tag',
-          file: relPath,
-          rule: 'Every indexable page must declare a canonical URL',
-          severity: 'HIGH',
-          isGateBreaker: false
-        });
-        score -= 8;
-      }
-
-      // SEO-02: Open Graph tags
-      if (!content.includes('og:title') || !content.includes('og:description')) {
-        findings.push({
-          id: 'SEO-02-OG',
-          name: 'Missing OpenGraph Tags',
-          file: relPath,
-          rule: 'Page is missing required OpenGraph metadata tags (og:title, og:description)',
-          severity: 'MEDIUM',
-          isGateBreaker: false
-        });
-        score -= 6;
-      }
-    }
+    score -= checkMetadata(content, relPath, findings);
   }
+  const hasSitemap = hasResource(targetDir, 'sitemap.xml');
+  const hasRobots = hasResource(targetDir, 'robots.txt');
+  score -= checkCrawlers(hasSitemap, hasRobots, findings);
 
-  // SEO-03: Sitemap Check
-  const hasSitemap = fs.existsSync(path.join(targetDir, 'public', 'sitemap.xml')) ||
-                     fs.existsSync(path.join(targetDir, 'dist', 'sitemap.xml')) ||
-                     fs.existsSync(path.join(targetDir, 'sitemap.xml'));
-  if (!hasSitemap) {
-    findings.push({
-      id: 'SEO-03-SITEMAP',
-      name: 'Missing XML Sitemap',
-      rule: 'sitemap.xml is recommended for search index discovery',
-      severity: 'LOW',
-      isGateBreaker: false
-    });
-    score -= 5;
-  }
-
-  // SEO-04: Robots Check
-  const hasRobots = fs.existsSync(path.join(targetDir, 'public', 'robots.txt')) ||
-                    fs.existsSync(path.join(targetDir, 'dist', 'robots.txt')) ||
-                    fs.existsSync(path.join(targetDir, 'robots.txt'));
-  if (!hasRobots) {
-    findings.push({
-      id: 'SEO-04-ROBOTS',
-      name: 'Missing robots.txt',
-      rule: 'robots.txt is recommended to control crawler access',
-      severity: 'LOW',
-      isGateBreaker: false
-    });
-    score -= 5;
-  }
-
-  if (score < 0) score = 0;
-  const passed = gateBreakersActive === 0 && score >= 70;
-
-  return {
-    domainId: 'DOM-07',
-    domainName: 'SEO, Canonical & Governance Metadata',
-    score,
-    status: passed ? 'PASS' : 'FAIL',
-    gateBreakersActive,
-    findings,
-    summary: {
-      pagesAudited: pages.length,
-      hasSitemap,
-      hasRobots,
-      issuesCount: findings.length
-    }
-  };
+  return domainReport('DOM-07', 'SEO, Canonical & Governance Metadata', score, findings, {
+    pagesAudited: pages.length,
+    hasSitemap,
+    hasRobots
+  });
 }

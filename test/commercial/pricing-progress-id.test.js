@@ -28,42 +28,14 @@ import {
 } from '../../src/commercial/core/id-generator.js';
 
 test('Pricing — Verificación de catálogo oficial de 6 paquetes y servicios', () => {
-  assert.equal(BUILD_PACKAGES.IRON.priceMxn, 2800);
-  assert.ok(BUILD_PACKAGES.IRON.features.includes('Configuración de hosting y certificado SSL'));
-  assert.equal(BUILD_PACKAGES.BRONZE.priceMxn, 4500);
-  assert.equal(BUILD_PACKAGES.SILVER.priceMxn, 7500);
-  assert.equal(BUILD_PACKAGES.GOLD.priceMxn, 12500);
-  assert.equal(BUILD_PACKAGES.PLATINUM.priceMxn, 24500);
-  assert.equal(BUILD_PACKAGES.DIAMOND.priceMxn, 40000);
+  assertWebsitePrices();
 
-  assert.equal(SPECIALIZED_SERVICES.CHECKUP.priceMxn, 8900);
-  assert.equal(SPECIALIZED_SERVICES.CHECKUP.is100PercentUpfront, true);
-  assert.equal(SPECIALIZED_SERVICES.CARE.plans.basic.priceMxnMonthly, 590);
-  assert.equal(SPECIALIZED_SERVICES.CARE.plans.pro.priceMxnMonthly, 990);
-  assert.equal(SPECIALIZED_SERVICES.CARE.plans.enterprise.priceMxnMonthly, 1890);
-  assert.equal(SPECIALIZED_SERVICES.EMERGENCY.basePriceMxn, 5900);
-  assert.equal(SPECIALIZED_SERVICES.EMERGENCY.is100PercentUpfront, true);
-  assert.equal(SPECIALIZED_SERVICES.RESCUE.basePriceMxn, 6900);
-  assert.equal(SPECIALIZED_SERVICES.RESCUE.is100PercentUpfront, true);
-  assert.equal(SPECIALIZED_SERVICES.RESCUE.tiers.complex.isCustomQuote, true);
-  assert.equal(SPECIALIZED_SERVICES.RESCUE.tiers.complex.priceMxn, undefined);
-  assert.equal(SPECIALIZED_SERVICES.AUDIT.tiers.enterprise.isCustomQuote, true);
-  assert.equal(SPECIALIZED_SERVICES.AUDIT.tiers.enterprise.priceMxn, undefined);
-  assert.equal(SPECIALIZED_SERVICES.AUDIT.is100PercentUpfront, true);
-  assert.equal(SPECIALIZED_SERVICES.GATE_CLI.priceMxnAnnual, 9900);
+  assertCareAndSupportPrices();
+  assertSpecialistPrices();
 });
 
 test('Pricing — Cálculo de desglose financiero (50/50 paquetes vs 100% servicios de ingeniería)', () => {
-  // Paquete Web: 50% anticipo / 50% finiquito
-  const breakdownPackage = calculateFinancialBreakdown(12500, TAX_RATE_DEFAULT, false);
-  assert.equal(breakdownPackage.subtotal, 12500);
-  assert.equal(breakdownPackage.taxRate, 0.16);
-  assert.equal(breakdownPackage.taxAmount, 2000);
-  assert.equal(breakdownPackage.total, 14500);
-  assert.equal(breakdownPackage.depositStandard50, 7250);
-  assert.equal(breakdownPackage.balanceStandard50, 7250);
-  assert.equal(breakdownPackage.is100PercentUpfront, false);
-
+  assertSplitPayment();
   // Servicio de Ingeniería: 100% anticipo / 0 saldo
   const breakdownEngineering = calculateFinancialBreakdown(8900, TAX_RATE_DEFAULT, true);
   assert.equal(breakdownEngineering.subtotal, 8900);
@@ -95,20 +67,7 @@ test('Progress Calculator — Derivación matemática de progreso por hitos', ()
   assert.equal(progress.completedCount, 1);
   assert.equal(progress.nextMilestone.code, 'H2');
 
-  // H1 + H2 completados (25% + 35% = 60%)
-  milestones[1].status = MILESTONE_STATUS.COMPLETED;
-  progress = calculateProjectProgress(milestones);
-  assert.equal(progress.progressPercentage, 60);
-  assert.equal(progress.completedCount, 2);
-  assert.equal(progress.nextMilestone.code, 'H3');
-
-  // Todos completados (100%)
-  milestones[2].status = MILESTONE_STATUS.COMPLETED;
-  milestones[3].status = MILESTONE_STATUS.VERIFIED;
-  progress = calculateProjectProgress(milestones);
-  assert.equal(progress.progressPercentage, 100);
-  assert.equal(progress.completedCount, 4);
-  assert.equal(progress.nextMilestone, null);
+  assertFinalProgress(milestones);
 });
 
 test('ID Generator — Taxonomía estricta GC-Q y GC-T', () => {
@@ -132,25 +91,9 @@ test('ID Generator — Taxonomía estricta GC-Q y GC-T', () => {
 });
 
 test('Pricing — Integridad comercial de servicios especializados y cotizaciones orientativas', () => {
-  // 1. Care Enterprise = 1890 MXN/mes
-  assert.equal(SPECIALIZED_SERVICES.CARE.plans.enterprise.priceMxnMonthly, 1890);
-  assert.equal(SPECIALIZED_SERVICES.CARE.plans.enterprise.priceUsdEstimate, 110);
+  assertEnterprisePricing();
 
-  // 2. Rescue y Audit avanzados no generan un precio fijo
-  assert.equal(SPECIALIZED_SERVICES.RESCUE.tiers.complex.priceMxn, undefined);
-  assert.equal(SPECIALIZED_SERVICES.RESCUE.tiers.complex.isCustomQuote, true);
-  assert.equal(SPECIALIZED_SERVICES.AUDIT.tiers.enterprise.priceMxn, undefined);
-  assert.equal(SPECIALIZED_SERVICES.AUDIT.tiers.enterprise.isCustomQuote, true);
-
-  // 3. Checkup, Emergency, Rescue y Audit calculan pago inicial del 100%
-  const checkup = resolveServicePricing('checkup');
-  assert.ok(checkup.is100PercentUpfront);
-  const emergency = resolveServicePricing('emergency');
-  assert.ok(emergency.is100PercentUpfront);
-  const rescue = resolveServicePricing('rescue');
-  assert.ok(rescue.is100PercentUpfront);
-  const audit = resolveServicePricing('audit');
-  assert.ok(audit.is100PercentUpfront);
+  assertUpfrontServices();
 
   // 4. Paquetes web conservan 50%/50%
   for (const pkg of ['iron', 'bronze', 'silver', 'gold', 'platinum', 'diamond']) {
@@ -162,3 +105,87 @@ test('Pricing — Integridad comercial de servicios especializados y cotizacione
     assert.equal(breakdown.balanceStandard50, Math.round((breakdown.total - breakdown.depositStandard50) * 100) / 100);
   }
 });
+
+function assertWebsitePrices() {
+  assert.equal(BUILD_PACKAGES.IRON.priceMxn, 2800);
+  assert.ok(BUILD_PACKAGES.IRON.features.includes('Configuración de hosting y certificado SSL'));
+  assert.equal(BUILD_PACKAGES.BRONZE.priceMxn, 4500);
+  assert.equal(BUILD_PACKAGES.SILVER.priceMxn, 7500);
+  assert.equal(BUILD_PACKAGES.GOLD.priceMxn, 12500);
+  assert.equal(BUILD_PACKAGES.PLATINUM.priceMxn, 24500);
+  assert.equal(BUILD_PACKAGES.DIAMOND.priceMxn, 40000);
+}
+
+function assertCareAndSupportPrices() {
+  assert.equal(SPECIALIZED_SERVICES.CHECKUP.priceMxn, 8900);
+  assert.equal(SPECIALIZED_SERVICES.CHECKUP.is100PercentUpfront, true);
+  assert.equal(SPECIALIZED_SERVICES.CARE.plans.basic.priceMxnMonthly, 590);
+  assert.equal(SPECIALIZED_SERVICES.CARE.plans.pro.priceMxnMonthly, 990);
+  assert.equal(SPECIALIZED_SERVICES.CARE.plans.enterprise.priceMxnMonthly, 1890);
+  assert.equal(SPECIALIZED_SERVICES.EMERGENCY.basePriceMxn, 5900);
+  assert.equal(SPECIALIZED_SERVICES.EMERGENCY.is100PercentUpfront, true);
+}
+
+function assertSpecialistPrices() {
+  assert.equal(SPECIALIZED_SERVICES.RESCUE.basePriceMxn, 6900);
+  assert.equal(SPECIALIZED_SERVICES.RESCUE.is100PercentUpfront, true);
+  assert.equal(SPECIALIZED_SERVICES.RESCUE.tiers.complex.isCustomQuote, true);
+  assert.equal(SPECIALIZED_SERVICES.RESCUE.tiers.complex.priceMxn, undefined);
+  assert.equal(SPECIALIZED_SERVICES.AUDIT.tiers.enterprise.isCustomQuote, true);
+  assert.equal(SPECIALIZED_SERVICES.AUDIT.tiers.enterprise.priceMxn, undefined);
+  assert.equal(SPECIALIZED_SERVICES.AUDIT.is100PercentUpfront, true);
+  assert.equal(SPECIALIZED_SERVICES.GATE_CLI.priceMxnAnnual, 9900);
+}
+
+function assertSplitPayment() {
+  // Paquete Web: 50% anticipo / 50% finiquito
+  const breakdownPackage = calculateFinancialBreakdown(12500, TAX_RATE_DEFAULT, false);
+  assert.equal(breakdownPackage.subtotal, 12500);
+  assert.equal(breakdownPackage.taxRate, 0.16);
+  assert.equal(breakdownPackage.taxAmount, 2000);
+  assert.equal(breakdownPackage.total, 14500);
+  assert.equal(breakdownPackage.depositStandard50, 7250);
+  assert.equal(breakdownPackage.balanceStandard50, 7250);
+  assert.equal(breakdownPackage.is100PercentUpfront, false);
+}
+
+function assertFinalProgress(milestones) {
+  // H1 + H2 completados (25% + 35% = 60%)
+  milestones[1].status = MILESTONE_STATUS.COMPLETED;
+  let progress = calculateProjectProgress(milestones);
+  assert.equal(progress.progressPercentage, 60);
+  assert.equal(progress.completedCount, 2);
+  assert.equal(progress.nextMilestone.code, 'H3');
+
+  // Todos completados (100%)
+  milestones[2].status = MILESTONE_STATUS.COMPLETED;
+  milestones[3].status = MILESTONE_STATUS.VERIFIED;
+  progress = calculateProjectProgress(milestones);
+  assert.equal(progress.progressPercentage, 100);
+  assert.equal(progress.completedCount, 4);
+  assert.equal(progress.nextMilestone, null);
+}
+
+function assertEnterprisePricing() {
+  // 1. Care Enterprise = 1890 MXN/mes
+  assert.equal(SPECIALIZED_SERVICES.CARE.plans.enterprise.priceMxnMonthly, 1890);
+  assert.equal(SPECIALIZED_SERVICES.CARE.plans.enterprise.priceUsdEstimate, 110);
+
+  // 2. Rescue y Audit avanzados no generan un precio fijo
+  assert.equal(SPECIALIZED_SERVICES.RESCUE.tiers.complex.priceMxn, undefined);
+  assert.equal(SPECIALIZED_SERVICES.RESCUE.tiers.complex.isCustomQuote, true);
+  assert.equal(SPECIALIZED_SERVICES.AUDIT.tiers.enterprise.priceMxn, undefined);
+  assert.equal(SPECIALIZED_SERVICES.AUDIT.tiers.enterprise.isCustomQuote, true);
+}
+
+function assertUpfrontServices() {
+  // 3. Checkup, Emergency, Rescue y Audit calculan pago inicial del 100%
+  const checkup = resolveServicePricing('checkup');
+  assert.ok(checkup.is100PercentUpfront);
+  const emergency = resolveServicePricing('emergency');
+  assert.ok(emergency.is100PercentUpfront);
+  const rescue = resolveServicePricing('rescue');
+  assert.ok(rescue.is100PercentUpfront);
+  const audit = resolveServicePricing('audit');
+  assert.ok(audit.is100PercentUpfront);
+}

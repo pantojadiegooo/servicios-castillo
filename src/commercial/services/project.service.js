@@ -1,3 +1,4 @@
+import { readProject } from './project-reader.js';
 /**
  * ============================================================================
  * GRUPO CASTILLO — SERVICIO DE PROYECTOS Y EXPEDIENTES (v1.1)
@@ -7,7 +8,7 @@
  * el recálculo matemático de progreso y el Protocolo de Proyecto Hielo.
  */
 
-import { PROJECT_STATES, isTransitionAllowed, validateNoStartRule, getPackageTrackingTimeline } from '../core/state-machine.js';
+import { PROJECT_STATES, isTransitionAllowed, validateNoStartRule } from '../core/state-machine.js';
 import { ROLES, hasCapability, CAPABILITIES } from '../core/roles.js';
 import { calculateProjectProgress, MILESTONE_STATUS } from '../core/progress-calculator.js';
 
@@ -27,65 +28,7 @@ export class ProjectService {
    * @returns {object|null}
    */
   getProjectById(projectId) {
-    const projectStmt = this.db.prepare(`
-      SELECT p.*, c.business_name, c.contact_name, c.contact_email, c.contact_phone, c.rfc_tax_id,
-             u.name as engineer_name, u.last_name as engineer_last_name, u.job_title as engineer_job_title,
-             u.department as engineer_department, u.photo_url as engineer_photo_url
-      FROM projects p
-      JOIN clients c ON p.client_id = c.id
-      LEFT JOIN internal_users u ON p.assigned_engineer_id = u.id
-      WHERE p.id = ?
-    `);
-    const project = projectStmt.get(projectId);
-    if (!project) return null;
-
-    // Obtener versión activa de cotización
-    const quotation = this.db.prepare(`
-      SELECT * FROM quotation_versions WHERE project_id = ? ORDER BY version_number DESC LIMIT 1
-    `).get(projectId);
-
-    // Obtener contrato
-    const contract = this.db.prepare(`
-      SELECT * FROM contracts WHERE project_id = ?
-    `).get(projectId);
-
-    // Obtener hitos
-    const milestones = this.db.prepare(`
-      SELECT * FROM milestones WHERE project_id = ? ORDER BY code ASC
-    `).all(projectId);
-
-    // Obtener pagos
-    const payments = this.db.prepare(`
-      SELECT * FROM payments WHERE project_id = ? ORDER BY created_at ASC
-    `).all(projectId);
-
-    // Obtener preentregas
-    const preDelivery = this.db.prepare(`
-      SELECT * FROM pre_deliveries WHERE project_id = ? ORDER BY created_at DESC LIMIT 1
-    `).get(projectId);
-
-    // Obtener tickets
-    const tickets = this.db.prepare(`
-      SELECT * FROM tickets WHERE project_id = ? ORDER BY created_at DESC
-    `).all(projectId);
-
-    // Calcular progreso matemático
-    const progressData = calculateProjectProgress(milestones);
-
-    // Obtener timeline visual
-    const timeline = getPackageTrackingTimeline(project.state);
-
-    return {
-      ...project,
-      quotation,
-      contract,
-      milestones,
-      payments,
-      preDelivery,
-      tickets,
-      progress: progressData,
-      timeline
-    };
+    return readProject(this.db, projectId);
   }
 
   /**

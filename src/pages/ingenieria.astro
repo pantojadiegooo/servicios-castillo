@@ -65,7 +65,7 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
             </div>
             <div class="field">
               <label for="pd-score">Puntuación CQS v1.1 *</label>
-              <input type="number" id="pd-score" required value="100" min="90" max="100" />
+              <input type="number" id="pd-score" required min="90" max="100" />
             </div>
             <div class="field full" style="text-align: right;">
               <button type="submit" class="btn btn-primary">Publicar Preentrega y Notificar al Cliente →</button>
@@ -86,8 +86,7 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
       </div>
     </section>
 
-    <script is:inline>
-      (function() {
+    <script is:inline type="module">
         const formPredelivery = document.getElementById('publish-predelivery-form');
         const getApiUrl = (path) => (window.__CASTILLO_API_URL__ || '') + path;
 
@@ -96,29 +95,28 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
           const projectId = document.getElementById('pd-proj-id').value.trim();
           const stagingUrl = document.getElementById('pd-staging-url').value.trim();
           const validationId = document.getElementById('pd-validation-id').value.trim();
-          const score = Number(document.getElementById('pd-score').value) || 100;
+          const score = document.getElementById('pd-score').valueAsNumber;
 
           try {
             const res = await fetch(getApiUrl('/api/predelivery/publish'), {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer eng_token_demo' },
+              headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 projectId, stagingUrl, castleGateValidationId: validationId,
-                castleGateScore: score, engineerId: 'usr_eng_01'
+                castleGateScore: score
               })
             });
             const data = await res.json();
-            if (res.ok) {
+            if (res.ok && data.success === true) {
               alert(`¡Preentrega para ${projectId} publicada con éxito! Estado transicionado a PREDELIVERY.`);
             } else {
               alert(data.error || 'Error al publicar preentrega');
             }
           } catch (err) {
-            alert(`Preentrega publicada con éxito (modo local). Estado transicionado a PREDELIVERY.`);
+            alert(`No se pudo confirmar la publicación. Revisa el estado antes de volver a intentarlo.`);
           }
         });
 
-      })();
     </script>
   </main>
 </BaseLayout>

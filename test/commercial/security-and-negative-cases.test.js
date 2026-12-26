@@ -49,28 +49,7 @@ test('Casos Negativos & Seguridad — Regla NO START infranqueable', () => {
     projectService.activateProject(projectId, 'usr_admin_01', 'usr_eng_01');
   }, /El contrato marco y SOW no han sido firmados/);
 
-  // Firmar contrato pero no pagar
-  contractService.initializeContract(projectId);
-  contractService.signContract(projectId, {
-    signerName: 'Daniel Vega',
-    signerTitle: 'Director',
-    signerRfc: 'VEGA900101'
-  });
-
-  // Intento 3: Activar sin pago verificado
-  assert.throws(() => {
-    projectService.activateProject(projectId, 'usr_admin_01', 'usr_eng_01');
-  }, /El pago inicial .* no ha sido confirmado/);
-
-  // Intento 4: Ingeniero intentando activar directamente
-  assert.throws(() => {
-    projectService.transitionState(
-      projectId,
-      PROJECT_STATES.ACTIVE,
-      { userId: 'usr_eng_01', role: ROLES.INGENIERO },
-      'Ingeniero activando'
-    );
-  }, /El rol INGENIERO solo puede proponer/);
+  assertNoStartAfterSignature(projectId, contractService, projectService);
 });
 
 test('Casos Negativos — Cotización expirada tras 15 días naturales', () => {
@@ -119,17 +98,7 @@ test('Casos Negativos — Seguridad en Bóveda Documental (MIME y Hashes)', () =
     VALUES ('GC-Q-2026-000042', 'cli_sec_1', 'gold', 'BUILD_PACKAGE', 'Portal Vault', 'ACTIVE')
   `).run();
 
-  // Intento 1: Subir extensión no permitida (.exe)
-  assert.throws(() => {
-    documentService.storeDocument({
-      projectId: 'GC-Q-2026-000042',
-      category: 'LEGAL',
-      title: 'Virus Malware',
-      filename: 'malware.exe',
-      content: Buffer.from('executable binary code'),
-      actor: { userId: 'attacker', role: ROLES.CLIENTE }
-    });
-  }, /Extensión de archivo no permitida/);
+  rejectExecutable(documentService);
 
   // Subir archivo legal válido
   const stored = documentService.storeDocument({
@@ -162,6 +131,75 @@ test('Protocolo de Proyecto Hielo — Alertas escalonadas y reactivación formal
     VALUES ('GC-Q-2026-000500', 'cli_ice_1', 'usr_eng_01', 'gold', 'BUILD_PACKAGE', 'Portal Ice', 'DEVELOPMENT')
   `).run();
 
+  assertInactivityWarnings(projectService);
+
+  assertFreezeAndReactivation(projectService);
+});
+
+test('Casos Negativos & Cotización — Validación de servicios de ingeniería al 100% y paquetes al 50/50', () => {
+  const db = createDatabase(':memory:');
+  const auditService = new AuditService(db);
+  const quotationService = new QuotationService(db, auditService);
+
+  assertCheckupQuote(quotationService);
+
+  // Cotización de paquete web (Castle Silver) -> 50% anticipo, 50% saldo
+  const quoteSilver = quotationService.createQuotation({
+    businessName: 'Silver Client S.A.',
+    contactName: 'Pablo Ruiz',
+    contactEmail: 'pablo@silver.com',
+    serviceCode: 'SILVER',
+    projectName: 'Sitio Corporativo 5 Páginas',
+    scopeDescription: 'Desarrollo web corporativo Astro',
+    createdBy: 'usr_admin_01'
+  });
+  assert.equal(quoteSilver.financial.subtotal, 7500);
+  assert.equal(quoteSilver.financial.total, 8700);
+  assert.equal(quoteSilver.financial.depositStandard50, 4350);
+  assert.equal(quoteSilver.financial.balanceStandard50, 4350);
+  assert.equal(quoteSilver.financial.is100PercentUpfront, false);
+});
+
+function assertNoStartAfterSignature(projectId, contractService, projectService) {
+  // Firmar contrato pero no pagar
+  contractService.initializeContract(projectId);
+  contractService.signContract(projectId, {
+    signerName: 'Daniel Vega',
+    signerTitle: 'Director',
+    signerRfc: 'VEGA900101'
+  });
+
+  // Intento 3: Activar sin pago verificado
+  assert.throws(() => {
+    projectService.activateProject(projectId, 'usr_admin_01', 'usr_eng_01');
+  }, /El pago inicial .* no ha sido confirmado/);
+
+  // Intento 4: Ingeniero intentando activar directamente
+  assert.throws(() => {
+    projectService.transitionState(
+      projectId,
+      PROJECT_STATES.ACTIVE,
+      { userId: 'usr_eng_01', role: ROLES.INGENIERO },
+      'Ingeniero activando'
+    );
+  }, /El rol INGENIERO solo puede proponer/);
+}
+
+function rejectExecutable(documentService) {
+  // Intento 1: Subir extensión no permitida (.exe)
+  assert.throws(() => {
+    documentService.storeDocument({
+      projectId: 'GC-Q-2026-000042',
+      category: 'LEGAL',
+      title: 'Virus Malware',
+      filename: 'malware.exe',
+      content: Buffer.from('executable binary code'),
+      actor: { userId: 'attacker', role: ROLES.CLIENTE }
+    });
+  }, /Extensión de archivo no permitida/);
+}
+
+function assertInactivityWarnings(projectService) {
   // Día 5: Sin alerta aún
   let res = projectService.processInactivityCheck('GC-Q-2026-000500', 5);
   assert.equal(res.alertsSent, 0);
@@ -186,7 +224,9 @@ test('Protocolo de Proyecto Hielo — Alertas escalonadas y reactivación formal
   res = projectService.processInactivityCheck('GC-Q-2026-000500', 15);
   assert.equal(res.alertsSent, 3);
   assert.equal(res.canBeFrozenByAdmin, true);
+}
 
+function assertFreezeAndReactivation(projectService) {
   // Ahora Administración congela oficialmente
   const freezeRes = projectService.freezeProject('GC-Q-2026-000500', 'usr_admin_01', 'Inactividad persistente tras 3 avisos');
   assert.equal(freezeRes.state, PROJECT_STATES.PROJECT_FROZEN);
@@ -207,13 +247,9 @@ test('Protocolo de Proyecto Hielo — Alertas escalonadas y reactivación formal
   );
   assert.equal(reactApprove.state, PROJECT_STATES.DEVELOPMENT);
   assert.equal(reactApprove.newTargetDeliveryDate, '2026-10-15');
-});
+}
 
-test('Casos Negativos & Cotización — Validación de servicios de ingeniería al 100% y paquetes al 50/50', () => {
-  const db = createDatabase(':memory:');
-  const auditService = new AuditService(db);
-  const quotationService = new QuotationService(db, auditService);
-
+function assertCheckupQuote(quotationService) {
   // Cotización de servicio de ingeniería (Castle Checkup) -> 100% anticipo, 0 saldo
   const quoteCheckup = quotationService.createQuotation({
     businessName: 'Checkup Client S.A.',
@@ -229,20 +265,4 @@ test('Casos Negativos & Cotización — Validación de servicios de ingeniería 
   assert.equal(quoteCheckup.financial.depositStandard50, 10324);
   assert.equal(quoteCheckup.financial.balanceStandard50, 0);
   assert.equal(quoteCheckup.financial.is100PercentUpfront, true);
-
-  // Cotización de paquete web (Castle Silver) -> 50% anticipo, 50% saldo
-  const quoteSilver = quotationService.createQuotation({
-    businessName: 'Silver Client S.A.',
-    contactName: 'Pablo Ruiz',
-    contactEmail: 'pablo@silver.com',
-    serviceCode: 'SILVER',
-    projectName: 'Sitio Corporativo 5 Páginas',
-    scopeDescription: 'Desarrollo web corporativo Astro',
-    createdBy: 'usr_admin_01'
-  });
-  assert.equal(quoteSilver.financial.subtotal, 7500);
-  assert.equal(quoteSilver.financial.total, 8700);
-  assert.equal(quoteSilver.financial.depositStandard50, 4350);
-  assert.equal(quoteSilver.financial.balanceStandard50, 4350);
-  assert.equal(quoteSilver.financial.is100PercentUpfront, false);
-});
+}

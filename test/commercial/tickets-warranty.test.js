@@ -19,6 +19,29 @@ test('Tickets & Garantía — Severidades S1-S4, incidentes y cierre exclusivo p
   const projectService = new ProjectService(db, auditService);
   const ticketService = new TicketService(db, auditService, projectService);
 
+  seedWarrantyAndCheckSlas(db);
+
+  assertMinorIssue(ticketService, projectService);
+
+  const tktRes1 = openCriticalIssue(ticketService, projectService);
+
+  const tktRes2 = openSecondIssue(ticketService);
+
+  sendMessages(ticketService, tktRes1);
+
+  assertMessagePrivacy(ticketService, tktRes1);
+
+  resolveIncidents(ticketService, projectService, tktRes1, tktRes2);
+
+  // 9. El cliente confirma: "Problema resuelto" y cierra formalmente
+  const closeRes = ticketService.confirmTicketResolvedClient(tktRes1.ticketId, 'elena@omnicorp.com');
+  assert.equal(closeRes.isClosed, true);
+
+  const closedTicket = db.prepare('SELECT * FROM tickets WHERE id = ?').get(tktRes1.ticketId);
+  assert.equal(closedTicket.internal_status, 'CLOSED');
+});
+
+function seedWarrantyAndCheckSlas(db) {
   // Crear cliente y proyecto en estado WARRANTY
   db.prepare(`
     INSERT INTO clients (id, business_name, contact_name, contact_email)
@@ -35,7 +58,9 @@ test('Tickets & Garantía — Severidades S1-S4, incidentes y cierre exclusivo p
   assert.equal(TICKET_SEVERITIES.S2.slaResponseHours, 8);
   assert.equal(TICKET_SEVERITIES.S3.slaResponseHours, 24);
   assert.equal(TICKET_SEVERITIES.S4.slaResponseHours, 48);
+}
 
+function assertMinorIssue(ticketService, projectService) {
   // 2. Abrir ticket S2 en WARRANTY -> NO debe transicionar a INCIDENT_OPEN
   ticketService.createTicket({
     projectId: 'GC-Q-2026-000400',
@@ -46,7 +71,9 @@ test('Tickets & Garantía — Severidades S1-S4, incidentes y cierre exclusivo p
   });
   let project = projectService.getProjectById('GC-Q-2026-000400');
   assert.equal(project.state, PROJECT_STATES.WARRANTY, 'Ticket S2 no debe forzar INCIDENT_OPEN');
+}
 
+function openCriticalIssue(ticketService, projectService) {
   // 3. Abrir ticket S1 crítico en proyecto en garantía -> Transiciona a INCIDENT_OPEN
   const tktRes1 = ticketService.createTicket({
     projectId: 'GC-Q-2026-000400',
@@ -61,9 +88,12 @@ test('Tickets & Garantía — Severidades S1-S4, incidentes y cierre exclusivo p
   assert.equal(tktRes1.severity, 'S1');
   assert.equal(tktRes1.clientFacingStatus, 'Recibido');
 
-  project = projectService.getProjectById('GC-Q-2026-000400');
+  const project = projectService.getProjectById('GC-Q-2026-000400');
   assert.equal(project.state, PROJECT_STATES.INCIDENT_OPEN, 'Ticket S1 debe activar INCIDENT_OPEN');
+  return tktRes1;
+}
 
+function openSecondIssue(ticketService) {
   // 4. Abrir un segundo ticket S1 crítico simultáneo
   const tktRes2 = ticketService.createTicket({
     projectId: 'GC-Q-2026-000400',
@@ -72,7 +102,10 @@ test('Tickets & Garantía — Severidades S1-S4, incidentes y cierre exclusivo p
     severity: 'S1',
     actor: { userId: 'elena@omnicorp.com', name: 'Elena Ramos', role: ROLES.CLIENTE }
   });
+  return tktRes2;
+}
 
+function sendMessages(ticketService, tktRes1) {
   // 5. Ingeniero responde con nota interna y respuesta al cliente
   ticketService.addMessage(
     tktRes1.ticketId,
@@ -89,7 +122,9 @@ test('Tickets & Garantía — Severidades S1-S4, incidentes y cierre exclusivo p
     false, // Mensaje público
     { userId: 'usr_eng_01', name: 'Alejandro Morales', role: ROLES.INGENIERO }
   );
+}
 
+function assertMessagePrivacy(ticketService, tktRes1) {
   // 6. Verificar que el cliente NO ve la nota interna
   const clientTickets = ticketService.getProjectTickets('GC-Q-2026-000400', ROLES.CLIENTE);
   const t1Client = clientTickets.find(t => t.id === tktRes1.ticketId);
@@ -100,7 +135,9 @@ test('Tickets & Garantía — Severidades S1-S4, incidentes y cierre exclusivo p
   const engMsgCount = t1Eng.messages.length;
 
   assert.equal(engMsgCount, clientMsgCount + 1, 'El cliente no debe ver notas internas de ingeniería');
+}
 
+function resolveIncidents(ticketService, projectService, tktRes1, tktRes2) {
   // 7. Ingeniero resuelve el primer ticket S1, pero el segundo S1 sigue activo
   ticketService.resolveTicketInternal(
     tktRes1.ticketId,
@@ -108,7 +145,7 @@ test('Tickets & Garantía — Severidades S1-S4, incidentes y cierre exclusivo p
     { userId: 'usr_eng_01', name: 'Alejandro Morales', role: ROLES.INGENIERO }
   );
 
-  project = projectService.getProjectById('GC-Q-2026-000400');
+  let project = projectService.getProjectById('GC-Q-2026-000400');
   assert.equal(project.state, PROJECT_STATES.INCIDENT_OPEN, 'Debe permanecer en INCIDENT_OPEN mientras quede un S1 activo');
 
   // 8. Ingeniero resuelve el segundo ticket S1 -> Ahora sí retorna a WARRANTY
@@ -120,11 +157,4 @@ test('Tickets & Garantía — Severidades S1-S4, incidentes y cierre exclusivo p
 
   project = projectService.getProjectById('GC-Q-2026-000400');
   assert.equal(project.state, PROJECT_STATES.WARRANTY, 'Al resolverse todos los S1, debe retornar a WARRANTY');
-
-  // 9. El cliente confirma: "Problema resuelto" y cierra formalmente
-  const closeRes = ticketService.confirmTicketResolvedClient(tktRes1.ticketId, 'elena@omnicorp.com');
-  assert.equal(closeRes.isClosed, true);
-
-  const closedTicket = db.prepare('SELECT * FROM tickets WHERE id = ?').get(tktRes1.ticketId);
-  assert.equal(closedTicket.internal_status, 'CLOSED');
-});
+}

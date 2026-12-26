@@ -38,6 +38,15 @@ EXIT CODES:
 `);
 }
 
+const commands = new Map([
+  ['--help', 'help'], ['-h', 'help'], ['--version', 'version'], ['-v', 'version'],
+  ['scan', 'scan'], ['verify-cert', 'verify-cert']
+]);
+const values = new Map([
+  ['--dir', 'dir'], ['-d', 'dir'], ['--level', 'level'], ['-l', 'level'],
+  ['--out', 'out'], ['-o', 'out'], ['--cert', 'cert']
+]);
+
 function parseArgs(args) {
   const options = {
     command: 'scan',
@@ -51,30 +60,102 @@ function parseArgs(args) {
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (arg === '--help' || arg === '-h') {
-      options.command = 'help';
-    } else if (arg === '--version' || arg === '-v') {
-      options.command = 'version';
-    } else if (arg === 'scan') {
-      options.command = 'scan';
-    } else if (arg === 'verify-cert') {
-      options.command = 'verify-cert';
-    } else if (arg === '--dir' || arg === '-d') {
-      options.dir = args[++i];
-    } else if (arg === '--level' || arg === '-l') {
-      options.level = args[++i];
-    } else if (arg === '--out' || arg === '-o') {
-      options.out = args[++i];
-    } else if (arg === '--cert') {
-      options.cert = args[++i];
-    } else if (arg === '--json') {
-      options.json = true;
-    } else if (arg === '--skip-audit') {
-      options.skipAudit = true;
-    }
+    if (commands.has(arg)) options.command = commands.get(arg);
+    else if (values.has(arg)) options[values.get(arg)] = args[++i];
+    else if (arg === '--json') options.json = true;
+    else if (arg === '--skip-audit') options.skipAudit = true;
   }
 
   return options;
+}
+
+function verify(options) {
+  if (!options.cert) {
+    console.error('[CONFIG ERROR] Missing required argument: --cert <path_to_release_certificate.json>');
+    process.exit(2);
+  }
+  const result = verifyCertificate(path.resolve(options.cert));
+  if (result.valid) {
+    console.log(`\n[CERTIFICATE VALID]: SHA-256 Digest matches EvidencePackage.`);
+    console.log(`  └─ Validation ID: ${result.validationId}`);
+    console.log(`  └─ Policy Level : ${result.policyLevel}`);
+    console.log(`  └─ Target SHA   : ${result.releaseSha}`);
+    console.log(`  └─ SHA-256      : ${result.actualDigest}\n`);
+    process.exit(0);
+  } else {
+    console.error(`\n[CERTIFICATE INVALID / CORRUPTED]: ${result.error || 'Digest mismatch'}`);
+    if (result.expectedDigest) {
+      console.error(`  └─ Expected: ${result.expectedDigest}`);
+      console.error(`  └─ Actual  : ${result.actualDigest}`);
+    }
+    process.exit(1);
+  }
+}
+
+function printHeader(options, level) {
+  console.log(`\n===============================================================`);
+  console.log(` CASTLE QUALITY & SECURITY GATE (CQS v1.1) — RUNNER v${VERSION}`);
+  console.log(` Grupo Castillo • Deterministic Local Evaluation`);
+  console.log(`===============================================================`);
+  console.log(`  Target Directory : ${path.resolve(options.dir)}`);
+  console.log(`  Policy Level     : ${level} (${POLICY_LEVELS[level].name} — Threshold: ${POLICY_LEVELS[level].threshold}%)`);
+  console.log(`  Evaluating 7 CQS domains in memory...\n`);
+}
+
+function printDomain(d) {
+  const icon = d.status === 'PASS' ? '✓' : '✗';
+  const colorPrefix = d.status === 'PASS' ? '\x1b[32m' : '\x1b[31m';
+  const reset = '\x1b[0m';
+  console.log(`  ${colorPrefix}${icon} [${d.domainId}] ${d.domainName.padEnd(48)} ${d.score.toFixed(1).padStart(5)} / 100 [${d.status}]${reset}`);
+  if (d.findings.length > 0) {
+    for (const f of d.findings.slice(0, 3)) {
+      console.log(`      └─ [${f.severity}] ${f.file ? `${f.file}: ` : ''}${f.name || f.rule}`);
+    }
+    if (d.findings.length > 3) {
+      console.log(`      └─ ... and ${d.findings.length - 3} more findings in report.`);
+    }
+  }
+}
+
+function printSummary(res, level) {
+  res.evaluation.domains.forEach(printDomain);
+  console.log(`\n---------------------------------------------------------------`);
+  console.log(`  Composite Score       : ${res.evaluation.score.toFixed(2)} / 100.00 (Required: ${res.evaluation.policyThreshold}%)`);
+  console.log(`  Gate Breakers Active  : ${res.evaluation.gateBreakersActive}`);
+  console.log(`  Secrets Detected      : ${res.evaluation.secretsDetected}`);
+  console.log(`  Validation ID Issued  : ${res.certificate.validation_id}`);
+  console.log(`  Release Commit SHA    : ${res.certificate.target_release_sha}`);
+  console.log(`  Certificate Digest    : ${res.certificate.signature_digest_sha256.slice(0, 16)}...`);
+  console.log(`  Compliance Report     : ${res.artifacts.htmlPath}`);
+  console.log(`---------------------------------------------------------------`);
+
+  printDecision(res.exitCode, level);
+}
+
+function printDecision(exitCode, level) {
+  if (exitCode === 0) {
+    console.log(`\n\x1b[32m[GATE DECISION]: PASSED (Exit Code 0) — Release Authorized for ${level}.\x1b[0m\n`);
+  } else {
+    console.log(`\n\x1b[31m[GATE DECISION]: BLOCKED (Exit Code 1) — Release Vetoed by ${level} Policy.\x1b[0m\n`);
+  }
+}
+
+async function scan(options) {
+  const level = (options.level || 'C1').toUpperCase();
+  if (!POLICY_LEVELS[level]) {
+    console.error(`[CONFIG ERROR] Invalid policy level "${options.level}". Available levels: C1, C2, C3, C4, C5, C6.`);
+    process.exit(2);
+  }
+
+  if (!options.json) printHeader(options, level);
+  const res = await runCastleGate(options.dir, {
+    level,
+    out: options.out,
+    skipAudit: options.skipAudit
+  });
+  if (options.json) console.log(JSON.stringify(res, null, 2));
+  else printSummary(res, level);
+  process.exitCode = res.exitCode;
 }
 
 async function main() {
@@ -91,95 +172,12 @@ async function main() {
     process.exit(0);
   }
 
-  if (options.command === 'verify-cert') {
-    if (!options.cert) {
-      console.error('[CONFIG ERROR] Missing required argument: --cert <path_to_release_certificate.json>');
-      process.exit(2);
-    }
-    const result = verifyCertificate(path.resolve(options.cert));
-    if (result.valid) {
-      console.log(`\n[CERTIFICATE VALID]: SHA-256 Digest matches EvidencePackage.`);
-      console.log(`  └─ Validation ID: ${result.validationId}`);
-      console.log(`  └─ Policy Level : ${result.policyLevel}`);
-      console.log(`  └─ Target SHA   : ${result.releaseSha}`);
-      console.log(`  └─ SHA-256      : ${result.actualDigest}\n`);
-      process.exit(0);
-    } else {
-      console.error(`\n[CERTIFICATE INVALID / CORRUPTED]: ${result.error || 'Digest mismatch'}`);
-      if (result.expectedDigest) {
-        console.error(`  └─ Expected: ${result.expectedDigest}`);
-        console.error(`  └─ Actual  : ${result.actualDigest}`);
-      }
-      process.exit(1);
-    }
-  }
-
-  if (options.command === 'scan') {
-    try {
-      const level = (options.level || 'C1').toUpperCase();
-      if (!POLICY_LEVELS[level]) {
-        console.error(`[CONFIG ERROR] Invalid policy level "${options.level}". Available levels: C1, C2, C3, C4, C5, C6.`);
-        process.exit(2);
-      }
-
-      if (!options.json) {
-        console.log(`\n===============================================================`);
-        console.log(` CASTLE QUALITY & SECURITY GATE (CQS v1.1) — RUNNER v${VERSION}`);
-        console.log(` Grupo Castillo • Deterministic Local Evaluation`);
-        console.log(`===============================================================`);
-        console.log(`  Target Directory : ${path.resolve(options.dir)}`);
-        console.log(`  Policy Level     : ${level} (${POLICY_LEVELS[level].name} — Threshold: ${POLICY_LEVELS[level].threshold}%)`);
-        console.log(`  Evaluating 7 CQS domains in memory...\n`);
-      }
-
-      const res = await runCastleGate(options.dir, {
-        level,
-        out: options.out,
-        skipAudit: options.skipAudit
-      });
-
-      if (options.json) {
-        console.log(JSON.stringify(res, null, 2));
-        process.exit(res.exitCode);
-      }
-
-      // Terminal Summary Output
-      for (const d of res.evaluation.domains) {
-        const icon = d.status === 'PASS' ? '✓' : '✗';
-        const colorPrefix = d.status === 'PASS' ? '\x1b[32m' : '\x1b[31m';
-        const reset = '\x1b[0m';
-        console.log(`  ${colorPrefix}${icon} [${d.domainId}] ${d.domainName.padEnd(48)} ${d.score.toFixed(1).padStart(5)} / 100 [${d.status}]${reset}`);
-        if (d.findings.length > 0) {
-          for (const f of d.findings.slice(0, 3)) {
-            console.log(`      └─ [${f.severity}] ${f.file ? `${f.file}: ` : ''}${f.name || f.rule}`);
-          }
-          if (d.findings.length > 3) {
-            console.log(`      └─ ... and ${d.findings.length - 3} more findings in report.`);
-          }
-        }
-      }
-
-      console.log(`\n---------------------------------------------------------------`);
-      console.log(`  Composite Score       : ${res.evaluation.score.toFixed(2)} / 100.00 (Required: ${res.evaluation.policyThreshold}%)`);
-      console.log(`  Gate Breakers Active  : ${res.evaluation.gateBreakersActive}`);
-      console.log(`  Secrets Detected      : ${res.evaluation.secretsDetected}`);
-      console.log(`  Validation ID Issued  : ${res.certificate.validation_id}`);
-      console.log(`  Release Commit SHA    : ${res.certificate.target_release_sha}`);
-      console.log(`  Certificate Digest    : ${res.certificate.signature_digest_sha256.slice(0, 16)}...`);
-      console.log(`  Compliance Report     : ${res.artifacts.htmlPath}`);
-      console.log(`---------------------------------------------------------------`);
-
-      if (res.exitCode === 0) {
-        console.log(`\n\x1b[32m[GATE DECISION]: PASSED (Exit Code 0) — Release Authorized for ${level}.\x1b[0m\n`);
-      } else {
-        console.log(`\n\x1b[31m[GATE DECISION]: BLOCKED (Exit Code 1) — Release Vetoed by ${level} Policy.\x1b[0m\n`);
-      }
-
-      process.exit(res.exitCode);
-    } catch (e) {
-      console.error(`\n[EXECUTION ERROR]: ${e.message}`);
-      process.exit(3);
-    }
+  if (options.command === 'verify-cert') return verify(options);
+  try {
+    await scan(options);
+  } catch (e) {
+    console.error(`\n[EXECUTION ERROR]: ${e.message}`);
+    process.exitCode = 3;
   }
 }
 

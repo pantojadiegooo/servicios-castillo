@@ -78,14 +78,7 @@ export function generateDefaultMilestones(projectId) {
  */
 export function calculateProjectProgress(milestones) {
   if (!Array.isArray(milestones) || milestones.length === 0) {
-    return {
-      progressPercentage: 0,
-      totalWeight: 0,
-      completedWeight: 0,
-      completedCount: 0,
-      totalCount: 0,
-      nextMilestone: null
-    };
+    return emptyProgress();
   }
 
   let totalWeight = 0;
@@ -105,9 +98,7 @@ export function calculateProjectProgress(milestones) {
     }
   }
 
-  const normalizedTotalWeight = totalWeight > 0 ? totalWeight : 100;
-  const rawPercentage = (completedWeight / normalizedTotalWeight) * 100;
-  const progressPercentage = Math.min(100, Math.max(0, Math.round(rawPercentage * 10) / 10));
+  const progressPercentage = percentage(completedWeight, totalWeight);
 
   return {
     progressPercentage,
@@ -116,5 +107,22 @@ export function calculateProjectProgress(milestones) {
     completedCount,
     totalCount: milestones.length,
     nextMilestone
+  };
+}
+
+function percentage(completedWeight, totalWeight) {
+  const normalizedTotalWeight = totalWeight > 0 ? totalWeight : 100;
+  const rawPercentage = (completedWeight / normalizedTotalWeight) * 100;
+  return Math.min(100, Math.max(0, Math.round(rawPercentage * 10) / 10));
+}
+
+function emptyProgress() {
+  return {
+    progressPercentage: 0,
+    totalWeight: 0,
+    completedWeight: 0,
+    completedCount: 0,
+    totalCount: 0,
+    nextMilestone: null
   };
 }

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { mountBackground } from './celestial/background.js';
+import { mountLetters } from './celestial/letters.js';
 
 const headline = ["INGENIERÍA DIGITAL.", "SOBERANÍA TOTAL."];
 const EYEBROW_TEXT = "Firma de Ingeniería Digital & Soberanía Tecnológica";
@@ -8,390 +10,132 @@ const LEAD_TEXT =
 // Misma paleta de 6 colores que usan las partículas del canvas.
 const PALETTE_HEX = ["#346BF1", "#EF4444", "#FCD34D", "#22C55E", "#A855F7", "#FFFFFF"];
 
-export default function HeroCelestial() {
-  const sectionRef = useRef(null);
-  const canvasRef = useRef(null);
-  const buttonRef = useRef(null);
-  const letterEls = useRef([]);
-  const pointerRef = useRef({ x: -1000, y: -1000, active: false });
-  const entranceDoneRef = useRef(false);
-  const [entered, setEntered] = useState(false);
-  const [liquid, setLiquid] = useState(false);
+function moveButton(event) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const button = event.currentTarget;
+  const rect = button.getBoundingClientRect();
+  const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
+  button.style.setProperty("--mx", `${(x - rect.width / 2) * 0.14}px`);
+  button.style.setProperty("--my", `${(y - rect.height / 2) * 0.18}px`);
+  button.style.setProperty("--bx", `${x}px`);
+  button.style.setProperty("--by", `${y}px`);
+}
 
-  useEffect(() => {
-    const section = sectionRef.current;
-    const canvas = canvasRef.current;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!section || !canvas) return;
+function resetButton(event) {
+  event.currentTarget.style.setProperty("--mx", "0px");
+  event.currentTarget.style.setProperty("--my", "0px");
+}
 
-    const ctx = canvas.getContext("2d", { alpha: true });
-    let frame = 0;
-    let active = false;
-    let particles = [];
-    const pointer = pointerRef.current;
-    const palette = [[52, 107, 241],[239,68,68],[250,204,21],[34,197,94],[168,85,247],[255,255,255]];
+function HeroButton() {
+  return (
+    <div className="hero__action-shell">
+      <a
+        href="/contacto"
+        className="hero__button"
+        aria-label="Iniciar Proyecto con Grupo Castillo"
+        onPointerMove={moveButton}
+        onPointerLeave={resetButton}
+      >
+        <span className="hero__button-light" aria-hidden="true" />
+        <span>Iniciar Proyecto</span>
+      </a>
+    </div>
+  );
+}
 
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const rect = section.getBoundingClientRect();
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
-      canvas.style.width = `${rect.width}px`;
-      canvas.style.height = `${rect.height}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const gap = rect.width < 640 ? 34 : 42;
-      particles = [];
-
-      for (let y = gap / 2, row = 0; y < rect.height; y += gap * 0.86, row += 1) {
-        for (let x = gap / 2; x < rect.width; x += gap) {
-          const homeX = x + (row % 2 ? gap / 2 : 0);
-          if (homeX < rect.width) {
-            particles.push({
-              x: homeX, y, homeX, homeY: y, vx: 0, vy: 0,
-              phase: Math.random() * 6.28,
-              twinkleSpeed: 0.35 + Math.random() * 0.9,
-              color: palette[Math.floor(Math.random() * palette.length)],
-              ring: false,
-            });
-          }
-        }
-      }
-
-      const cx = rect.width / 2;
-      const cy = rect.height / 2;
-      const shortSide = Math.min(rect.width, rect.height);
-      const rings = [
-        { radius: shortSide * 0.34, speed: 0.00028 },
-        { radius: shortSide * 0.46, speed: -0.00019 },
-      ];
-      rings.forEach(({ radius, speed }) => {
-        const spacing = rect.width < 640 ? 12 : 15;
-        const count = Math.max(40, Math.floor((2 * Math.PI * radius) / spacing));
-        for (let i = 0; i < count; i += 1) {
-          const angle = (i / count) * Math.PI * 2;
-          particles.push({
-            x: cx + Math.cos(angle) * radius,
-            y: cy + Math.sin(angle) * radius,
-            homeX: cx + Math.cos(angle) * radius,
-            homeY: cy + Math.sin(angle) * radius,
-            vx: 0, vy: 0,
-            phase: Math.random() * 6.28,
-            twinkleSpeed: 0.35 + Math.random() * 0.9,
-            color: palette[Math.floor(Math.random() * palette.length)],
-            ring: true,
-            angle, cx, cy, radius, ringSpeed: speed,
-          });
-        }
-      });
-    };
-
-    const draw = (time = 0) => {
-      if (!active) return;
-      const rect = section.getBoundingClientRect();
-      ctx.clearRect(0, 0, rect.width, rect.height);
-      for (let i = 0; i < particles.length; i += 1) {
-        const p = particles[i];
-        if (!reduced) {
-          if (p.ring) {
-            p.angle += p.ringSpeed;
-            p.homeX = p.cx + Math.cos(p.angle) * p.radius;
-            p.homeY = p.cy + Math.sin(p.angle) * p.radius;
-          }
-          const dx = p.x - pointer.x;
-          const dy = p.y - pointer.y;
-          const distance = Math.max(Math.hypot(dx, dy), 1);
-          if (pointer.active && distance < 170) {
-            const force = (170 - distance) / 170;
-            p.vx += (dx / distance) * force * 2.1;
-            p.vy += (dy / distance) * force * 2.1;
-          }
-          p.vx += (p.homeX - p.x) * 0.016;
-          p.vy += (p.homeY - p.y) * 0.016;
-          p.vx *= 0.9;
-          p.vy *= 0.9;
-          p.x += p.vx;
-          p.y += p.vy;
-        }
-        const offset = Math.hypot(p.x - p.homeX, p.y - p.homeY);
-        const base = p.ring ? 0.3 : 0.18;
-        const twinkle = Math.sin(time * 0.001 * p.twinkleSpeed + p.phase) * 0.12;
-        const intensity = reduced ? (p.ring ? 0.5 : 0.32) : base + twinkle + Math.min(offset / 90, 0.5);
-        const size = (p.ring ? 1.5 : 0.8) + Math.min(offset / 60, 1.4);
-        ctx.beginPath();
-        ctx.fillStyle = `rgba(${p.color[0]},${p.color[1]},${p.color[2]},${Math.min(Math.max(intensity, 0.05), 0.85)})`;
-        ctx.arc(p.x, p.y, size, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      frame = requestAnimationFrame(draw);
-    };
-
-    const onPointer = (event) => {
-      const rect = section.getBoundingClientRect();
-      pointer.x = event.clientX - rect.left;
-      pointer.y = event.clientY - rect.top;
-      pointer.active = true;
-      section.style.setProperty("--cursor-x", `${pointer.x}px`);
-      section.style.setProperty("--cursor-y", `${pointer.y}px`);
-    };
-
-    const onLeave = () => { pointer.active = false; };
-
-    const observer = new IntersectionObserver(([entry]) => {
-      setEntered(entry.isIntersecting);
-      active = entry.isIntersecting;
-      if (active) {
-        frame = requestAnimationFrame(draw);
-        if (!entranceDoneRef.current) {
-          setTimeout(() => { entranceDoneRef.current = true; setLiquid(true); }, 1600);
-        }
-      } else {
-        cancelAnimationFrame(frame);
-      }
-    }, { threshold: 0.08 });
-
-    resize();
-    observer.observe(section);
-    window.addEventListener("resize", resize, { passive: true });
-    section.addEventListener("pointermove", onPointer, { passive: true });
-    section.addEventListener("pointerleave", onLeave, { passive: true });
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", resize);
-      section.removeEventListener("pointermove", onPointer);
-      section.removeEventListener("pointerleave", onLeave);
-    };
-  }, []);
-
-  useEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) return;
-    const section = sectionRef.current;
-    if (!section) return;
-    const letters = letterEls.current.filter(Boolean);
-    if (!letters.length) return;
-
-    let localCenters = [];
-    const measure = () => {
-      const sRect = section.getBoundingClientRect();
-      localCenters = letters.map((el) => {
-        const r = el.getBoundingClientRect();
-        return { x: r.left + r.width / 2 - sRect.left, y: r.top + r.height / 2 - sRect.top };
-      });
-    };
-    measure();
-    window.addEventListener("resize", measure, { passive: true });
-
-    const states = letters.map(() => ({ tx: 0, ty: 0, sx: 1, sy: 1, skew: 0, vtx: 0, vty: 0, vsx: 0, vsy: 0, vskew: 0 }));
-    const RADIUS = 130;
-    let frame = 0;
-    let running = false;
-
-    const spring = (s, key, vk, target, k, d) => {
-      const force = (target - s[key]) * k;
-      s[vk] = (s[vk] + force) * d;
-      s[key] += s[vk];
-    };
-
-    const tick = (time) => {
-      if (!entranceDoneRef.current) { running = false; return; }
-      const p = pointerRef.current;
-      let needsMore = false;
-      for (let i = 0; i < letters.length; i += 1) {
-        const c = localCenters[i];
-        const s = states[i];
-        if (!c) continue;
-        let tx = 0, ty = 0, sx = 1, sy = 1, skew = 0;
-        if (p.active) {
-          const dx = c.x - p.x;
-          const dy = c.y - p.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < RADIUS) {
-            const inf = Math.pow(1 - dist / RADIUS, 2);
-            const nx = dx / (dist || 1);
-            const ny = dy / (dist || 1);
-            tx = nx * inf * 12;
-            ty = ny * inf * 12 + Math.sin(time * 0.004 + i) * inf * 5;
-            sx = 1 - inf * 0.12;
-            sy = 1 + inf * 0.28;
-            skew = nx * inf * 7;
-          }
-        }
-        spring(s, "tx", "vtx", tx, 0.12, 0.7);
-        spring(s, "ty", "vty", ty, 0.12, 0.7);
-        spring(s, "sx", "vsx", sx, 0.12, 0.7);
-        spring(s, "sy", "vsy", sy, 0.12, 0.7);
-        spring(s, "skew", "vskew", skew, 0.12, 0.7);
-        letters[i].style.transform = `translate(${s.tx.toFixed(2)}px, ${s.ty.toFixed(2)}px) scale(${s.sx.toFixed(3)}, ${s.sy.toFixed(3)}) skewX(${s.skew.toFixed(2)}deg)`;
-        if (p.active || Math.abs(s.vtx) > 0.04 || Math.abs(s.vty) > 0.04 || Math.abs(s.vsx) > 0.004 || Math.abs(s.vsy) > 0.004 || Math.abs(s.vskew) > 0.04 || Math.abs(s.tx) > 0.1 || Math.abs(s.ty) > 0.1 || Math.abs(s.skew) > 0.1) {
-          needsMore = true;
-        }
-      }
-      if (needsMore) frame = requestAnimationFrame(tick);
-      else running = false;
-    };
-
-    const start = () => {
-      if (!entranceDoneRef.current || running) return;
-      running = true;
-      frame = requestAnimationFrame(tick);
-    };
-    section.addEventListener("pointermove", start, { passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", measure);
-      section.removeEventListener("pointermove", start);
-    };
-  }, []);
-
-  const moveButton = (event) => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const button = buttonRef.current;
-    const rect = button.getBoundingClientRect();
-    button.style.setProperty("--mx", `${(event.clientX - rect.left - rect.width / 2) * 0.14}px`);
-    button.style.setProperty("--my", `${(event.clientY - rect.top - rect.height / 2) * 0.18}px`);
-    button.style.setProperty("--bx", `${event.clientX - rect.left}px`);
-    button.style.setProperty("--by", `${event.clientY - rect.top}px`);
-  };
-
-  const resetButton = () => {
-    buttonRef.current?.style.setProperty("--mx", "0px");
-    buttonRef.current?.style.setProperty("--my", "0px");
-  };
-
-  // --- Render helpers: colores por palabra + refs de letras para el efecto líquido ---
-  // wordColorCursor y letterRefCursor son locales a cada render; el orden de
-  // renderizado (eyebrow -> headline -> lead) determina el ciclo de colores
-  // y el orden en el que las letras se registran en letterEls.
+function createColors() {
   let wordColorCursor = 0;
   const nextWordColor = () => {
     const color = PALETTE_HEX[wordColorCursor % PALETTE_HEX.length];
     wordColorCursor += 1;
     return color;
   };
+  return nextWordColor;
+}
 
+function renderLetters(text, nextWordColor, pushLetterRef, lineIndex) {
+  const eyebrow = lineIndex === undefined;
+  let color = nextWordColor();
+  return text.split('').map((ch, i) => {
+    const delay = eyebrow ? i * 0.012 : lineIndex * 0.12 + i * 0.018;
+    const style = { '--delay': delay + 's' };
+    if (ch === ' ') color = nextWordColor();
+    else style.color = color;
+    return (
+      <span className={eyebrow ? 'hero__letter hero__letter--eyebrow' : 'hero__letter'}
+        style={style} aria-hidden="true" key={i} ref={pushLetterRef}>
+        {ch === ' ' ? '\u00a0' : ch}
+      </span>
+    );
+  });
+}
+
+function renderLeadWords(text, nextWordColor) {
+  const words = text.split(" ");
+  const nodes = [];
+  words.forEach((word, i) => {
+    nodes.push(
+      <span key={`lead-${i}`} style={{ color: nextWordColor() }}>
+        {word}
+      </span>
+    );
+    if (i < words.length - 1) nodes.push(" ");
+  });
+  return nodes;
+}
+
+function HeroContent({ letterEls, liquid }) {
+  const nextWordColor = createColors();
   let letterRefCursor = 0;
   const pushLetterRef = (el) => {
     letterEls.current[letterRefCursor] = el;
     letterRefCursor += 1;
   };
-
-  // Eyebrow: mismo efecto letra-por-letra + líquido que el titular, con color por palabra.
-  const renderEyebrow = (text) => {
-    let currentColor = nextWordColor();
-    return text.split("").map((ch, i) => {
-      const delay = `${i * 0.012}s`;
-      if (ch === " ") {
-        currentColor = nextWordColor();
-        return (
-          <span
-            className="hero__letter hero__letter--eyebrow"
-            style={{ "--delay": delay }}
-            aria-hidden="true"
-            key={`eb-sp-${i}`}
-            ref={pushLetterRef}
-          >
-            {"\u00a0"}
+  return (
+    <div className="hero__content">
+      <div className="hero__eyebrow">
+        <span className="hero__eyebrow-text">{renderLetters(EYEBROW_TEXT, nextWordColor, pushLetterRef)}</span>
+      </div>
+      <h1 id="hero-title" className={`hero__title ${liquid ? "hero__title--live" : ""}`} aria-label="Ingeniería digital. Soberanía total.">
+        {headline.map((line, lineIndex) => (
+          <span className="hero__line" key={line}>
+            {renderLetters(line, nextWordColor, pushLetterRef, lineIndex)}
           </span>
-        );
-      }
-      return (
-        <span
-          className="hero__letter hero__letter--eyebrow"
-          style={{ "--delay": delay, color: currentColor }}
-          aria-hidden="true"
-          key={`eb-${i}`}
-          ref={pushLetterRef}
-        >
-          {ch}
-        </span>
-      );
-    });
-  };
+        ))}
+      </h1>
+      <p className="hero__lead">{renderLeadWords(LEAD_TEXT, nextWordColor)}</p>
+      <HeroButton />
+    </div>
+  );
+}
 
-  // Titular: conserva el esquema de delay original (lineIndex + index de línea), agrega color por palabra.
-  const renderHeadlineLine = (line, lineIndex) => {
-    let currentColor = nextWordColor();
-    return line.split("").map((ch, index) => {
-      const delay = `${lineIndex * 0.12 + index * 0.018}s`;
-      if (ch === " ") {
-        currentColor = nextWordColor();
-        return (
-          <span
-            className="hero__letter"
-            style={{ "--delay": delay }}
-            aria-hidden="true"
-            key={`hl-sp-${lineIndex}-${index}`}
-            ref={pushLetterRef}
-          >
-            {"\u00a0"}
-          </span>
-        );
-      }
-      return (
-        <span
-          className="hero__letter"
-          style={{ "--delay": delay, color: currentColor }}
-          aria-hidden="true"
-          key={`hl-${lineIndex}-${index}`}
-          ref={pushLetterRef}
-        >
-          {ch}
-        </span>
-      );
-    });
-  };
+function useHeroMotion() {
+  const sectionRef = useRef(null);
+  const canvasRef = useRef(null);
+  const letterEls = useRef([]);
+  const pointerRef = useRef({ x: -1000, y: -1000, active: false });
+  const entranceDoneRef = useRef(false);
+  const [entered, setEntered] = useState(false);
+  const [liquid, setLiquid] = useState(false);
+  useEffect(() => mountBackground({
+    sectionRef, canvasRef, pointerRef, entranceDoneRef, setEntered, setLiquid
+  }), []);
+  useEffect(() => mountLetters(sectionRef, letterEls, pointerRef, entranceDoneRef), []);
+  return { sectionRef, canvasRef, letterEls, entered, liquid };
+}
 
-  // Lead: solo color por palabra (conserva la animación de entrada en bloque existente).
-  const renderLeadWords = (text) => {
-    const words = text.split(" ");
-    const nodes = [];
-    words.forEach((word, i) => {
-      nodes.push(
-        <span key={`lead-${i}`} style={{ color: nextWordColor() }}>
-          {word}
-        </span>
-      );
-      if (i < words.length - 1) nodes.push(" ");
-    });
-    return nodes;
-  };
-
+export default function HeroCelestial() {
+  const { sectionRef, canvasRef, letterEls, entered, liquid } = useHeroMotion();
   return (
     <section ref={sectionRef} className={`hero ${entered ? "is-entered" : ""}`} aria-labelledby="hero-title">
       <canvas ref={canvasRef} className="hero__dust" aria-hidden="true" />
       <div className="hero__grain" aria-hidden="true" />
       <div className="hero__hex hero__hex--left" aria-hidden="true" />
       <div className="hero__hex hero__hex--right" aria-hidden="true" />
+      <HeroContent letterEls={letterEls} liquid={liquid} />
 
-      <div className="hero__content">
-        <div className="hero__eyebrow">
-          <span className="hero__eyebrow-text">{renderEyebrow(EYEBROW_TEXT)}</span>
-        </div>
-        <h1 id="hero-title" className={`hero__title ${liquid ? "hero__title--live" : ""}`} aria-label="Ingeniería digital. Soberanía total.">
-          {headline.map((line, lineIndex) => (
-            <span className="hero__line" key={line}>
-              {renderHeadlineLine(line, lineIndex)}
-            </span>
-          ))}
-        </h1>
-        <p className="hero__lead">{renderLeadWords(LEAD_TEXT)}</p>
-        <div className="hero__action-shell">
-          <a
-            ref={buttonRef}
-            href="/contacto"
-            className="hero__button"
-            aria-label="Iniciar Proyecto con Grupo Castillo"
-            onPointerMove={moveButton}
-            onPointerLeave={resetButton}
-          >
-            <span className="hero__button-light" aria-hidden="true" />
-            <span>Iniciar Proyecto</span>
-          </a>
-        </div>
-      </div>
-
-      <style>{`
+            <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
         @property --angle {
           syntax: '<angle>';

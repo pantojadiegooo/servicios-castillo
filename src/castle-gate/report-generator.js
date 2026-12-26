@@ -1,30 +1,31 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export function generateHtmlReport(result, cert) {
-  const isPass = result.status === 'PASS';
-  const statusColor = isPass ? '#00E599' : '#FF3B5C';
-  const statusBg = isPass ? 'rgba(0, 229, 153, 0.12)' : 'rgba(255, 59, 92, 0.12)';
+function escapeText(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
 
-  const domainsHtml = result.domains.map(d => {
-    const domainPass = d.status === 'PASS';
-    const dColor = domainPass ? '#00E599' : '#FF3B5C';
-    const findingsHtml = d.findings.length > 0
-      ? `<div style="margin-top: 12px; border-top: 1px solid #222B3A; padding-top: 10px;">
-          <strong style="font-size: 11px; text-transform: uppercase; color: #94A3B8;">Findings (${d.findings.length}):</strong>
-          <ul style="margin: 6px 0 0 0; padding-left: 16px; font-size: 12px; color: #CBD5E1;">
-            ${d.findings.map(f => `
-              <li style="margin-bottom: 6px;">
-                <span style="color: ${f.severity === 'CRITICAL' ? '#FF3B5C' : '#FFB800'}; font-weight: bold;">[${f.severity}]</span>
-                ${f.file ? `<code>${f.file}${f.line ? `:${f.line}` : ''}</code> — ` : ''}
-                ${f.name || f.rule || f.id}
-                ${f.snippet ? `<br><code style="background: #06080C; padding: 2px 6px; border-radius: 3px; font-size: 11px; color: #94A3B8;">${f.snippet}</code>` : ''}
-              </li>
-            `).join('')}
-          </ul>
-        </div>`
-      : `<p style="margin: 8px 0 0 0; font-size: 12px; color: #00E599;">All controls satisfied nominal baseline without findings.</p>`;
+function renderFindings(d) {
+  return d.findings.length > 0
+    ? `<div style="margin-top: 12px; border-top: 1px solid #222B3A; padding-top: 10px;">
+        <strong style="font-size: 11px; text-transform: uppercase; color: #94A3B8;">Findings (${d.findings.length}):</strong>
+        <ul style="margin: 6px 0 0 0; padding-left: 16px; font-size: 12px; color: #CBD5E1;">
+          ${d.findings.map(f => `
+            <li style="margin-bottom: 6px;">
+              <span style="color: ${f.severity === 'CRITICAL' ? '#FF3B5C' : '#FFB800'}; font-weight: bold;">[${escapeText(f.severity)}]</span>
+              ${f.file ? `<code>${escapeText(f.file)}${f.line ? `:${escapeText(f.line)}` : ''}</code> — ` : ''}
+              ${escapeText(f.name || f.rule || f.id)}
+              ${f.snippet ? `<br><code style="background: #06080C; padding: 2px 6px; border-radius: 3px; font-size: 11px; color: #94A3B8;">${escapeText(f.snippet)}</code>` : ''}
+            </li>
+          `).join('')}
+        </ul>
+      </div>`
+    : `<p style="margin: 8px 0 0 0; font-size: 12px; color: #00E599;">All controls satisfied nominal baseline without findings.</p>`;
+}
 
+function renderDomain(d) {
+  const domainPass = d.status === 'PASS';
+  const dColor = domainPass ? '#00E599' : '#FF3B5C';
     return `
       <div style="background: #0E121B; border: 1px solid #222B3A; border-radius: 6px; padding: 16px; margin-bottom: 12px;">
         <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -37,18 +38,12 @@ export function generateHtmlReport(result, cert) {
             <span style="display: block; font-size: 10px; text-transform: uppercase; font-weight: bold; color: ${dColor};">${d.status}</span>
           </div>
         </div>
-        ${findingsHtml}
+        ${renderFindings(d)}
       </div>
     `;
-  }).join('');
+}
 
-  return `<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Castle Gate Compliance Report — ${cert.validation_id}</title>
-  <style>
+const reportStyles = `
     body {
       background: #06080C;
       color: #F8FAFC;
@@ -109,7 +104,26 @@ export function generateHtmlReport(result, cert) {
     code {
       font-family: "JetBrains Mono", "SF Mono", Consolas, monospace;
     }
-  </style>
+`;
+
+function statusTheme(result) {
+  const isPass = result.status === 'PASS';
+  const statusColor = isPass ? '#00E599' : '#FF3B5C';
+  const statusBg = isPass ? 'rgba(0, 229, 153, 0.12)' : 'rgba(255, 59, 92, 0.12)';
+
+  return { statusColor, statusBg };
+}
+
+export function generateHtmlReport(result, cert) {
+  const { statusColor, statusBg } = statusTheme(result);
+  const domainsHtml = result.domains.map(renderDomain).join('');
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Castle Gate Compliance Report — ${cert.validation_id}</title>
+  <style>${reportStyles}  </style>
 </head>
 <body>
   <div class="container">

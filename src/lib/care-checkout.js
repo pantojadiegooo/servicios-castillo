@@ -53,11 +53,7 @@ export function getCareCheckoutConfig(env = {}, { deployment = 'production' } = 
     throw new Error('Castle Care: PUBLIC_CARE_CHECKOUT_ENABLED must be true or false');
   }
   const enabled = enabledValue !== 'false';
-  const fallbackPlans = Object.fromEntries(Object.entries(CARE_PLANS).map(([id, plan]) => [id, {
-    ...plan,
-    href: `/contacto?necesidad=cuidado&paquete=${encodeURIComponent(plan.name)}`,
-  }]));
-  if (!enabled) return { enabled: false, mode: null, plans: fallbackPlans, portalUrl: null };
+  if (!enabled) return { enabled: false, mode: null, plans: contactPlans(), portalUrl: null };
 
   const mode = env.PUBLIC_CARE_STRIPE_MODE || 'live';
   if (!['test', 'live'].includes(mode)) {
@@ -67,6 +63,23 @@ export function getCareCheckoutConfig(env = {}, { deployment = 'production' } = 
     throw new Error('Castle Care: test payment links are forbidden in production');
   }
 
+  const plans = paymentPlans(env, mode);
+  const rawPortal = env.PUBLIC_STRIPE_CARE_PORTAL_URL || env.PUBLIC_CARE_CUSTOMER_PORTAL_URL;
+  const portalUrl = rawPortal
+    ? validateStripeUrl(rawPortal, 'portal', mode, 'PUBLIC_STRIPE_CARE_PORTAL_URL')
+    : null;
+
+  return { enabled: true, mode, plans, portalUrl };
+}
+
+function contactPlans() {
+  return Object.fromEntries(Object.entries(CARE_PLANS).map(([id, plan]) => [id, {
+    ...plan,
+    href: `/contacto?necesidad=cuidado&paquete=${encodeURIComponent(plan.name)}`,
+  }]));
+}
+
+function paymentPlans(env, mode) {
   const plans = Object.fromEntries(Object.entries(CARE_PLANS).map(([id, plan]) => {
     const rawUrl = env[plan.envKey] || env[plan.legacyEnvKey] || (mode === 'live' ? OFFICIAL_STRIPE_CARE_LINKS[id] : null);
     const href = validateStripeUrl(rawUrl, 'payment', mode, plan.envKey);
@@ -77,10 +90,5 @@ export function getCareCheckoutConfig(env = {}, { deployment = 'production' } = 
     throw new Error('Castle Care: each plan must have its own Stripe Payment Link');
   }
 
-  const rawPortal = env.PUBLIC_STRIPE_CARE_PORTAL_URL || env.PUBLIC_CARE_CUSTOMER_PORTAL_URL;
-  const portalUrl = rawPortal
-    ? validateStripeUrl(rawPortal, 'portal', mode, 'PUBLIC_STRIPE_CARE_PORTAL_URL')
-    : null;
-
-  return { enabled: true, mode, plans, portalUrl };
+  return plans;
 }

@@ -441,11 +441,182 @@ const OFFICIAL_WHATSAPP_NUMBER = '529518096110';
     </section>
 
     <!-- SCRIPT DEL MOTOR DE DECISIÓN NATIVO -->
-    <script is:inline>
-      (function() {
+    <script is:inline type="module">
         // =========================================================================
         // CONFIGURACIÓN OFICIAL DE WHATSAPP GRUPO CASTILLO (+52 951 809 6110)
         // =========================================================================
+        const solutions = {
+          iron: {
+            badge: 'SITIOS WEB • ESENCIAL ONE-PAGE',
+            title: 'Castle Iron',
+            subtitle: 'Presencia digital esencial con enlace directo a WhatsApp',
+            price: '$2,800 MXN',
+            costNumeric: 2800,
+            reasoning: 'La solución óptima para profesionistas independientes y micronegocios que necesitan validar su presencia digital sin sobrecostos.',
+            notNeeded: 'No pagues por múltiples páginas internas ni gestores CMS si tu prioridad comercial es canalizar prospectos directo a WhatsApp.',
+            paqueteParam: 'Castle Iron',
+            necesidadParam: 'iron'
+          },
+          bronze: {
+            badge: 'SITIOS WEB • CAPTACIÓN COMERCIAL',
+            title: 'Castle Bronze',
+            subtitle: 'Landing comercial de hasta 5 secciones con formulario de captura',
+            price: '$4,500 MXN',
+            costNumeric: 4500,
+            reasoning: 'Estructura orientada a conversión para campañas publicitarias o lanzamiento de servicios específicos con formulario y analítica.',
+            notNeeded: 'No necesitas un sitio multi-página si tu objetivo principal es concentrar el tráfico en una sola llamada a la acción.',
+            paqueteParam: 'Castle Bronze',
+            necesidadParam: 'bronze'
+          },
+          silver: {
+            badge: 'SITIOS WEB • CORPORATIVO MULTI-PÁGINA',
+            title: 'Castle Silver',
+            subtitle: 'Sitio Web Profesional Multi-página (Hasta 5 Páginas)',
+            price: '$7,500 MXN',
+            costNumeric: 7500,
+            reasoning: 'Estructura multi-página limpia para empresas que necesitan presentar formalmente su catálogo de servicios con navegación clara y SEO on-page.',
+            notNeeded: 'No necesitas un blog autogestionable ni pasarelas de pago si tus contenidos institucionales no cambian frecuentemente.',
+            paqueteParam: 'Castle Silver',
+            necesidadParam: 'silver'
+          },
+          platinum: {
+            badge: 'SITIOS WEB • PLATAFORMA INTEGRADA',
+            title: 'Castle Platinum',
+            subtitle: 'Hasta 15 páginas con pasarela de pagos tokenizada y conexión CRM',
+            price: '$24,500 MXN',
+            costNumeric: 24500,
+            reasoning: 'Ideal para empresas consolidadas que requieren conectar su web con pasarelas de pago (Stripe / Mercado Pago), analítica y CRM con seguridad reforzada.',
+            notNeeded: 'No requieres software empresarial a medida desde el día 1 si tu flujo operativo se cubre con integraciones estándar bien implementadas.',
+            paqueteParam: 'Castle Platinum',
+            necesidadParam: 'platinum'
+          },
+          diamond: {
+            badge: 'INGENIERÍA A LA MEDIDA • SOFTWARE AVANZADO',
+            title: 'Castle Diamond / Proyectos Avanzados',
+            subtitle: 'Software a la medida, arquitecturas escalables, roles y alta disponibilidad',
+            price: 'Desde $40,000 MXN',
+            costNumeric: 40000,
+            reasoning: 'Tu proyecto contiene requerimientos técnicos específicos que exceden un sitio web estandarizado y demandan desarrollo a la medida con lógica propia y arquitectura robusta.',
+            notNeeded: 'No fuerces tu desarrollo en plantillas rígidas ni constructores genéricos que limitarán la seguridad y escalabilidad de tu negocio.',
+            paqueteParam: 'Castle Diamond',
+            necesidadParam: 'avanzado'
+          },
+          gold: {
+            badge: 'SITIOS WEB • CRECIMIENTO Y CONTENIDOS (MÁS ELEGIDO)',
+            title: 'Castle Gold',
+            subtitle: '8-10 Páginas con Módulo de Blog / CMS Autogestionable y SEO Avanzado',
+            price: '$12,500 MXN',
+            costNumeric: 12500,
+            reasoning: 'La solución más completa para empresas que necesitan publicar artículos periódicamente, posicionar en Google y gestionar contenidos de forma autónoma.',
+            notNeeded: 'No pagues por integraciones backend a medida si lo que necesitas prioritariamente es un sitio corporativo con blog fácil de administrar.',
+            paqueteParam: 'Castle Gold',
+            necesidadParam: 'gold'
+          },
+          audit: {
+            badge: 'EVALUACIÓN PROFUNDA • DUE DILIGENCE',
+            title: 'Castle Audit',
+            subtitle: 'Auditoría exhaustiva de arquitectura, modelo de amenazas y hoja de ruta',
+            price: 'Desde $19,900 MXN',
+            costNumeric: 19900,
+            reasoning: 'Para repositorios complejos que requieren revisión humana y automatizada de arquitectura, seguridad y modelo de riesgos para toma de decisiones directivas.',
+            notNeeded: 'No compres refactorizaciones a ciegas sin un dictamen de arquitectura formal previo.',
+            paqueteParam: 'Castle Audit',
+            necesidadParam: 'audit'
+          },
+          checkup: {
+            badge: 'DIAGNÓSTICO ÁGIL • RADIOGRAFÍA 72H (100% BONIFICABLE)',
+            title: 'Castle Checkup',
+            subtitle: 'Escaneo integral de seguridad, rendimiento y accesibilidad en 72h',
+            price: '$8,900 MXN',
+            costNumeric: 8900,
+            reasoning: 'El punto de partida ideal para obtener certeza absoluta sobre el estado técnico de tu repositorio. Los $8,900 MXN se bonifican al 100% si contratas cualquier desarrollo o servicio de ingeniería posterior.',
+            notNeeded: 'No inicies remodelaciones costosas sin una radiografía objetiva de vulnerabilidades y deudas técnicas.',
+            paqueteParam: 'Castle Checkup',
+            necesidadParam: 'checkup'
+          },
+          emergency: {
+            badge: 'INTERVENCIÓN PRIORITARIA • CONTINGENCIAS',
+            title: 'Castle Emergency',
+            subtitle: 'Contención técnica inmediata, aislamiento de fallas y hotfix en caliente',
+            price: '$5,900 MXN',
+            costNumeric: 5900,
+            reasoning: 'Detectamos un incidente activo de alta criticidad que afecta la operación. La prioridad absoluta de ingeniería es aislar el daño, mitigar el riesgo y restablecer el servicio a los usuarios.',
+            notNeeded: 'No contrates auditorías extensas ni desarrollos nuevos mientras exista una contingencia activa en producción.',
+            paqueteParam: 'Castle Emergency',
+            necesidadParam: 'urgencia'
+          },
+          rescue: {
+            badge: 'INTERVENCIÓN DIRECTA • PULL REQUESTS',
+            title: 'Castle Rescue',
+            subtitle: 'Intervención de ingenieros para refactorizar, reparar dependencias y saneamiento',
+            price: 'Desde $6,900 MXN',
+            costNumeric: 6900,
+            reasoning: 'Requieres ingeniería directa en tus ramas de git para corregir claves expuestas, parchar CVEs o estabilizar pipelines rotos con Pull Requests validados.',
+            notNeeded: 'No reconstruyas todo el sistema si el problema se resuelve con una bolsa delimitada de horas de rescate quirúrgico.',
+            paqueteParam: 'Castle Rescue',
+            necesidadParam: 'rescue'
+          },
+          care_pro: {
+            badge: 'CONTINUIDAD OPERATIVA • PÓLIZA PRO',
+            title: 'Castle Care Pro',
+            subtitle: 'Supervisión de hasta 3 sitios, actualización preventiva de dependencias y soporte prioritario',
+            price: '$990 MXN / mes',
+            costNumeric: 990,
+            reasoning: 'Para empresas en crecimiento que requieren supervisión continua, actualización periódica de dependencias y soporte técnico prioritario sin plazo forzoso.',
+            notNeeded: 'No contrates personal interno a tiempo completo si tus necesidades mensuales de supervisión y mantenimiento caben en un esquema flexible.',
+            paqueteParam: 'Castle Care Pro',
+            necesidadParam: 'care'
+          },
+          care_enterprise: {
+            badge: 'CONTINUIDAD OPERATIVA • ALTA DISPONIBILIDAD',
+            title: 'Castle Care Enterprise',
+            subtitle: 'Gobernanza completa de hasta 10 proyectos y auditorías continuas con Castle Gate',
+            price: '$1,890 MXN / mes',
+            costNumeric: 1890,
+            reasoning: 'Para plataformas de misión crítica o múltiples repositorios que requieren supervisión continua, gobernanza técnica y auditorías automatizadas periódicas.',
+            notNeeded: 'No pongas en riesgo tus operaciones sin un esquema formal de supervisión y mantenimiento preventivo.',
+            paqueteParam: 'Castle Care Enterprise',
+            necesidadParam: 'care'
+          },
+          care: {
+            badge: 'CONTINUIDAD OPERATIVA • PÓLIZA BÁSICA',
+            title: 'Castle Care Basic',
+            subtitle: 'Supervisión continua 24/7 de uptime, certificados SSL y parches de seguridad esenciales',
+            price: '$590 MXN / mes',
+            costNumeric: 590,
+            reasoning: 'Para asegurar la estabilidad permanente de tu sitio con monitoreo continuo y sin ataduras ni plazos forzosos.',
+            notNeeded: 'No dejes tu sitio sin supervisión técnica de caídas ni parches preventivos.',
+            paqueteParam: 'Castle Care Basic',
+            necesidadParam: 'care'
+          },
+          gate: {
+            badge: 'TECNOLOGÍA PROPIA • GOBERNANZA CI/CD',
+            title: 'Castle Gate CLI',
+            subtitle: 'Motor determinista de verificación de 65 controles CQS v1.1 para runners CI/CD',
+            price: '$9,900 MXN / año',
+            costNumeric: 9900,
+            reasoning: 'Tu objetivo central es gobernar los releases de tu equipo de desarrollo, evitando que código con secretos expuestos o dependencias vulnerables llegue a producción.',
+            notNeeded: 'No requieres desarrollo web adicional si tu equipo técnico ya está estructurado y solo necesita el motor de veto en su pipeline.',
+            paqueteParam: 'Castle Gate CLI',
+            necesidadParam: 'gate'
+          }
+        };
+
+        const families = {
+          construir: {family: 'Sitios Web', choices: ['iron', 'bronze', 'silver', 'platinum', 'diamond'], fallback: 'gold'},
+          revisar: {family: 'Evaluación y Auditoría', choices: ['audit'], fallback: 'checkup'},
+          problema: {family: 'Intervención de Ingeniería', choices: ['emergency'], fallback: 'rescue'},
+          mantenimiento: {family: 'Continuidad Operativa', choices: ['care_pro', 'care_enterprise'], fallback: 'care'}
+        };
+
+        function recommendation(intent) {
+          const rule = Object.hasOwn(families, intent) ? families[intent] : null;
+          if (!rule) return {primary: solutions.gate, family: 'Gobernanza Tecnológica'};
+          const choice = document.querySelector('input[name="scope_' + intent + '"]:checked')?.value;
+          const key = rule.choices.includes(choice) ? choice : rule.fallback;
+          return {primary: solutions[key], family: key === 'diamond' ? 'Proyectos Avanzados' : rule.family};
+        }
+
         const CASTILLO_WHATSAPP_NUMBER = '529518096110';
 
         let currentStep = 1;
@@ -478,8 +649,32 @@ const OFFICIAL_WHATSAPP_NUMBER = '529518096110';
             if (targetBranch) targetBranch.style.display = 'block';
           }
 
+          showStep(fromStep, 1);
+        };
+
+        window.diagPrev = (fromStep) => showStep(fromStep, -1);
+
+        // EVALUACIÓN DE REGLAS DE RECOMENDACIÓN
+        window.evaluarDiagnostico = function() {
+          const intencion = document.querySelector('input[name="intencion"]:checked').value;
+          const presupuesto = document.querySelector('input[name="presupuesto"]:checked').value;
+
+          const {primary, family} = recommendation(intencion);
+
+          const budgetTradeoff = compareBudget(primary, presupuesto);
+
+          renderRecommendation(primary, family);
+
+          renderBudget(budgetTradeoff);
+
+          shareRecommendation(primary);
+
+          window.scrollTo({ top: document.getElementById('diag-app').offsetTop - 80, behavior: 'smooth' });
+        };
+
+        function showStep(fromStep, delta) {
           document.getElementById('step-' + fromStep).style.display = 'none';
-          currentStep = fromStep + 1;
+          currentStep = fromStep + delta;
           const nextStepEl = document.getElementById('step-' + currentStep);
           if (nextStepEl) {
             nextStepEl.style.display = 'block';
@@ -494,226 +689,9 @@ const OFFICIAL_WHATSAPP_NUMBER = '529518096110';
           if (appEl) {
             window.scrollTo({ top: appEl.offsetTop - 80, behavior: 'smooth' });
           }
-        };
+        }
 
-        window.diagPrev = function(fromStep) {
-          document.getElementById('step-' + fromStep).style.display = 'none';
-          currentStep = fromStep - 1;
-          const prevStepEl = document.getElementById('step-' + currentStep);
-          if (prevStepEl) {
-            prevStepEl.style.display = 'block';
-            const heading = prevStepEl.querySelector('h2');
-            if (heading) {
-              heading.setAttribute('tabindex', '-1');
-              heading.focus();
-            }
-          }
-          updateProgress();
-          const appEl = document.getElementById('diag-app');
-          if (appEl) {
-            window.scrollTo({ top: appEl.offsetTop - 80, behavior: 'smooth' });
-          }
-        };
-
-        // EVALUACIÓN DE REGLAS DE RECOMENDACIÓN
-        window.evaluarDiagnostico = function() {
-          const intencion = document.querySelector('input[name="intencion"]:checked').value;
-          const presupuesto = document.querySelector('input[name="presupuesto"]:checked').value;
-          
-          let primary = null;
-          let family = '';
-
-          if (intencion === 'construir') {
-            family = 'Sitios Web';
-            const scope = document.querySelector('input[name="scope_construir"]:checked').value;
-            
-            if (scope === 'iron') {
-              primary = {
-                badge: 'SITIOS WEB • ESENCIAL ONE-PAGE',
-                title: 'Castle Iron',
-                subtitle: 'Presencia digital esencial con enlace directo a WhatsApp',
-                price: '$2,800 MXN',
-                costNumeric: 2800,
-                reasoning: 'La solución óptima para profesionistas independientes y micronegocios que necesitan validar su presencia digital sin sobrecostos.',
-                notNeeded: 'No pagues por múltiples páginas internas ni gestores CMS si tu prioridad comercial es canalizar prospectos directo a WhatsApp.',
-                paqueteParam: 'Castle Iron',
-                necesidadParam: 'iron'
-              };
-            } else if (scope === 'bronze') {
-              primary = {
-                badge: 'SITIOS WEB • CAPTACIÓN COMERCIAL',
-                title: 'Castle Bronze',
-                subtitle: 'Landing comercial de hasta 5 secciones con formulario de captura',
-                price: '$4,500 MXN',
-                costNumeric: 4500,
-                reasoning: 'Estructura orientada a conversión para campañas publicitarias o lanzamiento de servicios específicos con formulario y analítica.',
-                notNeeded: 'No necesitas un sitio multi-página si tu objetivo principal es concentrar el tráfico en una sola llamada a la acción.',
-                paqueteParam: 'Castle Bronze',
-                necesidadParam: 'bronze'
-              };
-            } else if (scope === 'silver') {
-              primary = {
-                badge: 'SITIOS WEB • CORPORATIVO MULTI-PÁGINA',
-                title: 'Castle Silver',
-                subtitle: 'Sitio Web Profesional Multi-página (Hasta 5 Páginas)',
-                price: '$7,500 MXN',
-                costNumeric: 7500,
-                reasoning: 'Estructura multi-página limpia para empresas que necesitan presentar formalmente su catálogo de servicios con navegación clara y SEO on-page.',
-                notNeeded: 'No necesitas un blog autogestionable ni pasarelas de pago si tus contenidos institucionales no cambian frecuentemente.',
-                paqueteParam: 'Castle Silver',
-                necesidadParam: 'silver'
-              };
-            } else if (scope === 'platinum') {
-              primary = {
-                badge: 'SITIOS WEB • PLATAFORMA INTEGRADA',
-                title: 'Castle Platinum',
-                subtitle: 'Hasta 15 páginas con pasarela de pagos tokenizada y conexión CRM',
-                price: '$24,500 MXN',
-                costNumeric: 24500,
-                reasoning: 'Ideal para empresas consolidadas que requieren conectar su web con pasarelas de pago (Stripe / Mercado Pago), analítica y CRM con seguridad reforzada.',
-                notNeeded: 'No requieres software empresarial a medida desde el día 1 si tu flujo operativo se cubre con integraciones estándar bien implementadas.',
-                paqueteParam: 'Castle Platinum',
-                necesidadParam: 'platinum'
-              };
-            } else if (scope === 'diamond') {
-              family = 'Proyectos Avanzados';
-              primary = {
-                badge: 'INGENIERÍA A LA MEDIDA • SOFTWARE AVANZADO',
-                title: 'Castle Diamond / Proyectos Avanzados',
-                subtitle: 'Software a la medida, arquitecturas escalables, roles y alta disponibilidad',
-                price: 'Desde $40,000 MXN',
-                costNumeric: 40000,
-                reasoning: 'Tu proyecto contiene requerimientos técnicos específicos que exceden un sitio web estandarizado y demandan desarrollo a la medida con lógica propia y arquitectura robusta.',
-                notNeeded: 'No fuerces tu desarrollo en plantillas rígidas ni constructores genéricos que limitarán la seguridad y escalabilidad de tu negocio.',
-                paqueteParam: 'Castle Diamond',
-                necesidadParam: 'avanzado'
-              };
-            } else {
-              // GOLD (DEFAULT MÁS ELEGIDO)
-              primary = {
-                badge: 'SITIOS WEB • CRECIMIENTO Y CONTENIDOS (MÁS ELEGIDO)',
-                title: 'Castle Gold',
-                subtitle: '8-10 Páginas con Módulo de Blog / CMS Autogestionable y SEO Avanzado',
-                price: '$12,500 MXN',
-                costNumeric: 12500,
-                reasoning: 'La solución más completa para empresas que necesitan publicar artículos periódicamente, posicionar en Google y gestionar contenidos de forma autónoma.',
-                notNeeded: 'No pagues por integraciones backend a medida si lo que necesitas prioritariamente es un sitio corporativo con blog fácil de administrar.',
-                paqueteParam: 'Castle Gold',
-                necesidadParam: 'gold'
-              };
-            }
-          } else if (intencion === 'revisar') {
-            family = 'Evaluación y Auditoría';
-            const scope = document.querySelector('input[name="scope_revisar"]:checked').value;
-            if (scope === 'audit') {
-              primary = {
-                badge: 'EVALUACIÓN PROFUNDA • DUE DILIGENCE',
-                title: 'Castle Audit',
-                subtitle: 'Auditoría exhaustiva de arquitectura, modelo de amenazas y hoja de ruta',
-                price: 'Desde $19,900 MXN',
-                costNumeric: 19900,
-                reasoning: 'Para repositorios complejos que requieren revisión humana y automatizada de arquitectura, seguridad y modelo de riesgos para toma de decisiones directivas.',
-                notNeeded: 'No compres refactorizaciones a ciegas sin un dictamen de arquitectura formal previo.',
-                paqueteParam: 'Castle Audit',
-                necesidadParam: 'audit'
-              };
-            } else {
-              primary = {
-                badge: 'DIAGNÓSTICO ÁGIL • RADIOGRAFÍA 72H (100% BONIFICABLE)',
-                title: 'Castle Checkup',
-                subtitle: 'Escaneo integral de seguridad, rendimiento y accesibilidad en 72h',
-                price: '$8,900 MXN',
-                costNumeric: 8900,
-                reasoning: 'El punto de partida ideal para obtener certeza absoluta sobre el estado técnico de tu repositorio. Los $8,900 MXN se bonifican al 100% si contratas cualquier desarrollo o servicio de ingeniería posterior.',
-                notNeeded: 'No inicies remodelaciones costosas sin una radiografía objetiva de vulnerabilidades y deudas técnicas.',
-                paqueteParam: 'Castle Checkup',
-                necesidadParam: 'checkup'
-              };
-            }
-          } else if (intencion === 'problema') {
-            family = 'Intervención de Ingeniería';
-            const scope = document.querySelector('input[name="scope_problema"]:checked').value;
-            if (scope === 'emergency') {
-              primary = {
-                badge: 'INTERVENCIÓN PRIORITARIA • CONTINGENCIAS',
-                title: 'Castle Emergency',
-                subtitle: 'Contención técnica inmediata, aislamiento de fallas y hotfix en caliente',
-                price: '$5,900 MXN',
-                costNumeric: 5900,
-                reasoning: 'Detectamos un incidente activo de alta criticidad que afecta la operación. La prioridad absoluta de ingeniería es aislar el daño, mitigar el riesgo y restablecer el servicio a los usuarios.',
-                notNeeded: 'No contrates auditorías extensas ni desarrollos nuevos mientras exista una contingencia activa en producción.',
-                paqueteParam: 'Castle Emergency',
-                necesidadParam: 'urgencia'
-              };
-            } else {
-              primary = {
-                badge: 'INTERVENCIÓN DIRECTA • PULL REQUESTS',
-                title: 'Castle Rescue',
-                subtitle: 'Intervención de ingenieros para refactorizar, reparar dependencias y saneamiento',
-                price: 'Desde $6,900 MXN',
-                costNumeric: 6900,
-                reasoning: 'Requieres ingeniería directa en tus ramas de git para corregir claves expuestas, parchar CVEs o estabilizar pipelines rotos con Pull Requests validados.',
-                notNeeded: 'No reconstruyas todo el sistema si el problema se resuelve con una bolsa delimitada de horas de rescate quirúrgico.',
-                paqueteParam: 'Castle Rescue',
-                necesidadParam: 'rescue'
-              };
-            }
-          } else if (intencion === 'mantenimiento') {
-            family = 'Continuidad Operativa';
-            const scope = document.querySelector('input[name="scope_mantenimiento"]:checked').value;
-            if (scope === 'care_pro') {
-              primary = {
-                badge: 'CONTINUIDAD OPERATIVA • PÓLIZA PRO',
-                title: 'Castle Care Pro',
-                subtitle: 'Supervisión de hasta 3 sitios, actualización preventiva de dependencias y soporte prioritario',
-                price: '$990 MXN / mes',
-                costNumeric: 990,
-                reasoning: 'Para empresas en crecimiento que requieren supervisión continua, actualización periódica de dependencias y soporte técnico prioritario sin plazo forzoso.',
-                notNeeded: 'No contrates personal interno a tiempo completo si tus necesidades mensuales de supervisión y mantenimiento caben en un esquema flexible.',
-                paqueteParam: 'Castle Care Pro',
-                necesidadParam: 'care'
-              };
-            } else if (scope === 'care_enterprise') {
-              primary = {
-                badge: 'CONTINUIDAD OPERATIVA • ALTA DISPONIBILIDAD',
-                title: 'Castle Care Enterprise',
-                subtitle: 'Gobernanza completa de hasta 10 proyectos y auditorías continuas con Castle Gate',
-                price: '$1,890 MXN / mes',
-                costNumeric: 1890,
-                reasoning: 'Para plataformas de misión crítica o múltiples repositorios que requieren supervisión continua, gobernanza técnica y auditorías automatizadas periódicas.',
-                notNeeded: 'No pongas en riesgo tus operaciones sin un esquema formal de supervisión y mantenimiento preventivo.',
-                paqueteParam: 'Castle Care Enterprise',
-                necesidadParam: 'care'
-              };
-            } else {
-              primary = {
-                badge: 'CONTINUIDAD OPERATIVA • PÓLIZA BÁSICA',
-                title: 'Castle Care Basic',
-                subtitle: 'Supervisión continua 24/7 de uptime, certificados SSL y parches de seguridad esenciales',
-                price: '$590 MXN / mes',
-                costNumeric: 590,
-                reasoning: 'Para asegurar la estabilidad permanente de tu sitio con monitoreo continuo y sin ataduras ni plazos forzosos.',
-                notNeeded: 'No dejes tu sitio sin supervisión técnica de caídas ni parches preventivos.',
-                paqueteParam: 'Castle Care Basic',
-                necesidadParam: 'care'
-              };
-            }
-          } else {
-            // GOBERNANZA
-            family = 'Gobernanza Tecnológica';
-            primary = {
-              badge: 'TECNOLOGÍA PROPIA • GOBERNANZA CI/CD',
-              title: 'Castle Gate CLI',
-              subtitle: 'Motor determinista de verificación de 65 controles CQS v1.1 para runners CI/CD',
-              price: '$9,900 MXN / año',
-              costNumeric: 9900,
-              reasoning: 'Tu objetivo central es gobernar los releases de tu equipo de desarrollo, evitando que código con secretos expuestos o dependencias vulnerables llegue a producción.',
-              notNeeded: 'No requieres desarrollo web adicional si tu equipo técnico ya está estructurado y solo necesita el motor de veto en su pipeline.',
-              paqueteParam: 'Castle Gate CLI',
-              necesidadParam: 'gate'
-            };
-          }
-
+        function compareBudget(primary, presupuesto) {
           // TRADEOFF DE PRESUPUESTO
           let budgetTradeoff = null;
           const presValues = {
@@ -738,7 +716,10 @@ const OFFICIAL_WHATSAPP_NUMBER = '529518096110';
               };
             }
           }
+          return budgetTradeoff;
+        }
 
+        function renderRecommendation(primary, family) {
           // RENDERIZAR RESULTADO
           document.getElementById('diag-progress-header').style.display = 'none';
           document.getElementById('step-3').style.display = 'none';
@@ -751,7 +732,9 @@ const OFFICIAL_WHATSAPP_NUMBER = '529518096110';
           document.getElementById('res-reasoning').innerText = primary.reasoning;
           document.getElementById('res-not-needed').innerText = primary.notNeeded;
           document.getElementById('res-family').innerText = family;
+        }
 
+        function renderBudget(budgetTradeoff) {
           const tradeCard = document.getElementById('res-budget-tradeoff');
           if (budgetTradeoff) {
             tradeCard.style.display = 'block';
@@ -760,7 +743,9 @@ const OFFICIAL_WHATSAPP_NUMBER = '529518096110';
           } else {
             tradeCard.style.display = 'none';
           }
+        }
 
+        function shareRecommendation(primary) {
           // PERSISTENCIA TEMPORAL DE SESIÓN (SIN COOKIES)
           try {
             sessionStorage.setItem('castle_diag_selection', JSON.stringify({
@@ -768,7 +753,9 @@ const OFFICIAL_WHATSAPP_NUMBER = '529518096110';
               necesidad: primary.necesidadParam,
               title: primary.title
             }));
-          } catch (e) {}
+          } catch {
+            console.warn('No se pudo guardar el diagnóstico. Usa el enlace de contacto para conservar tu selección.');
+          }
 
           // ENLACE A FORMULARIO DE CONTACTO PRELLENADO
           const contactUrl = '/contacto?paquete=' + encodeURIComponent(primary.paqueteParam) + '&necesidad=' + encodeURIComponent(primary.necesidadParam);
@@ -777,10 +764,7 @@ const OFFICIAL_WHATSAPP_NUMBER = '529518096110';
           // ENLACE A WHATSAPP
           const waText = encodeURIComponent('Hola Grupo Castillo, completé el Diagnóstico Comercial en su sitio web. Mi resultado recomendado fue: ' + primary.title + ' (' + primary.price + '). Me gustaría conocer los detalles de contratación y alcance formal.');
           document.getElementById('res-cta-whatsapp').href = 'https://wa.me/' + CASTILLO_WHATSAPP_NUMBER + '?text=' + waText;
-
-          window.scrollTo({ top: document.getElementById('diag-app').offsetTop - 80, behavior: 'smooth' });
-        };
-      })();
+        }
     </script>
 
     <!-- FAQ SECTION -->
