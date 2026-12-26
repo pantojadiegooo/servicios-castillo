@@ -154,14 +154,13 @@ const { className = "" } = Astro.props;
   <div class="terminal-line t-pass" style="font-weight:600;">[CERTIFICATE VALID]: SHA-256 Digest matches EvidencePackage. Release Authorized.</div>
 </template>
 
-<script is:inline>
-  document.addEventListener('DOMContentLoaded', () => {
+<script is:inline type="module">
     const terminalWindow = document.getElementById('castle-terminal-demo');
     const terminalBody = document.getElementById('terminal-body');
     const runDemoBtn = document.getElementById('btn-run-demo');
     const resetDemoBtn = document.getElementById('btn-reset-demo');
 
-    if (!terminalWindow || !terminalBody || !runDemoBtn) return;
+    if (!terminalWindow || !terminalBody || !runDemoBtn) throw new Error('Terminal incompleta');
 
     let isRunning = false;
     let timeouts = [];
@@ -254,69 +253,15 @@ const { className = "" } = Astro.props;
       runDemoBtn.replaceChildren(spinner, ' Evaluando en memoria...');
       terminalBody.replaceChildren();
 
-      function appendContent(fragment) {
-        terminalBody.append(fragment);
-        terminalBody.scrollTop = terminalBody.scrollHeight;
-      }
 
       // Step 1: Command 1 (0ms)
       appendContent(step(1));
 
-      // Step 2: Init & Progress (450ms)
-      const t1 = setTimeout(() => {
-        const cursor = terminalBody.querySelector('.terminal-cursor');
-        if (cursor) cursor.remove();
+      scheduleFirstRun();
 
-        appendContent(step(2));
-        appendContent(step(3));
+      scheduleFix();
 
-        runProgressBar('prog-bar-1', 500);
-      }, 450);
-      timeouts.push(t1);
-
-      // Step 3: Gate Breaker Active & Blocked Decision (1250ms)
-      const t2 = setTimeout(() => {
-        terminalWindow.classList.add('flash-blocked');
-        const tf = setTimeout(() => terminalWindow.classList.remove('flash-blocked'), 400);
-        timeouts.push(tf);
-
-        appendContent(step(4));
-      }, 1250);
-      timeouts.push(t2);
-
-      // Step 4: Remediation (2400ms)
-      const t3 = setTimeout(() => {
-        appendContent(step(5));
-      }, 2400);
-      timeouts.push(t3);
-
-      // Step 5: Command 2 (3300ms)
-      const t4 = setTimeout(() => {
-        appendContent(step(6));
-        runProgressBar('prog-bar-2', 450);
-      }, 3300);
-      timeouts.push(t4);
-
-      // Step 6: Domains Passed & Score Countup (4100ms)
-      const t5 = setTimeout(() => {
-        terminalWindow.classList.add('flash-passed');
-        const tf = setTimeout(() => terminalWindow.classList.remove('flash-passed'), 450);
-        timeouts.push(tf);
-
-        appendContent(step(7));
-
-        countUpNumber(document.getElementById('score-counter'), 88.89, 700);
-      }, 4100);
-      timeouts.push(t5);
-
-      // Step 7: Release Certificate Verification (5200ms)
-      const t6 = setTimeout(() => {
-        appendContent(step(8));
-
-        isRunning = false;
-        showRestart();
-      }, 5200);
-      timeouts.push(t6);
+      scheduleResult();
     }
 
     runDemoBtn.addEventListener('click', () => {
@@ -334,5 +279,71 @@ const { className = "" } = Astro.props;
         runDemoBtn.replaceChildren(...initialButton.cloneNode(true).childNodes);
       });
     }
-  });
+
+        function appendContent(fragment) {
+            terminalBody.append(fragment);
+            terminalBody.scrollTop = terminalBody.scrollHeight;
+        }
+
+        function scheduleFirstRun() {
+          // Step 2: Init & Progress (450ms)
+          const t1 = setTimeout(() => {
+            const cursor = terminalBody.querySelector('.terminal-cursor');
+            if (cursor) cursor.remove();
+
+            appendContent(step(2));
+            appendContent(step(3));
+
+            runProgressBar('prog-bar-1', 500);
+          }, 450);
+          timeouts.push(t1);
+
+          // Step 3: Gate Breaker Active & Blocked Decision (1250ms)
+          const t2 = setTimeout(() => {
+            terminalWindow.classList.add('flash-blocked');
+            const tf = setTimeout(() => terminalWindow.classList.remove('flash-blocked'), 400);
+            timeouts.push(tf);
+
+            appendContent(step(4));
+          }, 1250);
+          timeouts.push(t2);
+        }
+
+        function scheduleFix() {
+          // Step 4: Remediation (2400ms)
+          const t3 = setTimeout(() => {
+            appendContent(step(5));
+          }, 2400);
+          timeouts.push(t3);
+
+          // Step 5: Command 2 (3300ms)
+          const t4 = setTimeout(() => {
+            appendContent(step(6));
+            runProgressBar('prog-bar-2', 450);
+          }, 3300);
+          timeouts.push(t4);
+        }
+
+        function scheduleResult() {
+          // Step 6: Domains Passed & Score Countup (4100ms)
+          const t5 = setTimeout(() => {
+            terminalWindow.classList.add('flash-passed');
+            const tf = setTimeout(() => terminalWindow.classList.remove('flash-passed'), 450);
+            timeouts.push(tf);
+
+            appendContent(step(7));
+
+            countUpNumber(document.getElementById('score-counter'), 88.89, 700);
+          }, 4100);
+          timeouts.push(t5);
+
+          // Step 7: Release Certificate Verification (5200ms)
+          const t6 = setTimeout(() => {
+            appendContent(step(8));
+
+            isRunning = false;
+            showRestart();
+          }, 5200);
+          timeouts.push(t6);
+        }
 </script>

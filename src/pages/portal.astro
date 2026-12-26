@@ -209,9 +209,14 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
     </section>
 
     <!-- SCRIPT DE GESTIÓN DEL PORTAL -->
-    <script is:inline>
-      (function() {
-        let activeSessionToken = localStorage.getItem('gc_client_token');
+    <script is:inline type="module">
+        import { renderIdentity, renderProgress, renderEngineer, renderFinance, renderDelivery, createStage, createTicket } from '/assets/js/portal-view.js';
+        let activeSessionToken = null;
+        try {
+          localStorage.removeItem('gc_client_token');
+        } catch {
+          console.warn('El navegador restringe el almacenamiento local.');
+        }
         let currentProjectData = null;
 
         const authView = document.getElementById('auth-view');
@@ -256,21 +261,12 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
             });
             const data = await res.json();
             if (res.ok) {
-              displayTargetEmail.innerText = email;
-              requestOtpForm.style.display = 'none';
-              verifyOtpForm.style.display = 'block';
-              if (data.debugOtp) {
-                console.log('[DEBUG OTP Castillo]:', data.debugOtp);
-                document.getElementById('login-otp').value = data.debugOtp;
-              }
+              showOtpForm(email);
             } else {
               alert(data.error || 'Error al solicitar código');
             }
           } catch (err) {
-            // Fallback demo en caso de modo SSG puro
-            displayTargetEmail.innerText = email;
-            requestOtpForm.style.display = 'none';
-            verifyOtpForm.style.display = 'block';
+            alert('No se pudo solicitar el código. Vuelve a intentarlo.');
           }
         });
 
@@ -288,15 +284,13 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
             });
             const data = await res.json();
             if (res.ok && data.sessionToken) {
-              localStorage.setItem('gc_client_token', data.sessionToken);
               activeSessionToken = data.sessionToken;
               loadDashboard(data.user.projectId || loginProjInput.value.trim());
             } else {
               alert(data.error || 'Código de verificación incorrecto');
             }
           } catch (err) {
-            // Fallback demo
-            loadDemoDashboard();
+            alert('No se pudo verificar el código. Vuelve a intentarlo.');
           }
         });
 
@@ -305,30 +299,35 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
           requestOtpForm.style.display = 'block';
         });
 
-        btnLogout.addEventListener('click', function() {
-          localStorage.removeItem('gc_client_token');
+        btnLogout.addEventListener('click', async function() {
+          const request = postConfirmation('/api/auth/logout');
+          currentProjectData = null;
           activeSessionToken = null;
           dashboardView.style.display = 'none';
           authView.style.display = 'block';
           requestOtpForm.style.display = 'block';
           verifyOtpForm.style.display = 'none';
+          verifyOtpForm.reset();
+          try {
+            await request;
+          } catch {
+            alert('No se confirmó el cierre de sesión en el servidor. Cierra el navegador.');
+          }
         });
 
         async function loadDashboard(projectId) {
+          const session = activeSessionToken;
           try {
             const res = await fetch(getApiUrl(`/api/projects/${encodeURIComponent(projectId)}`), {
-              headers: { 'Authorization': `Bearer ${activeSessionToken}` }
+              headers: session ? { Authorization: 'Bearer ' + session } : {}
             });
-            if (!res.ok) {
-              loadDemoDashboard();
-              return;
-            }
+            if (!res.ok) throw new Error('Project unavailable');
             const data = await res.json();
-            if (data.project) {
-              renderDashboard(data.project);
-            }
-          } catch (err) {
-            loadDemoDashboard();
+            if (session !== activeSessionToken) return;
+            if (!data.project || data.project.id !== projectId) throw new Error('Invalid project response');
+            renderDashboard(data.project);
+          } catch {
+            if (session === activeSessionToken) alert('No se pudo cargar tu proyecto. Verifica tu sesión e inténtalo de nuevo.');
           }
         }
 
@@ -337,63 +336,18 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
           authView.style.display = 'none';
           dashboardView.style.display = 'block';
 
-          document.getElementById('dash-project-id').textContent = String(p.id ?? '');
-          document.getElementById('dash-project-name').textContent = String(p.name ?? '');
-          document.getElementById('dash-client-name').textContent = 'Cliente: ' + String(p.business_name || p.contact_name || '');
-          document.getElementById('dash-state-badge').textContent = String(p.state ?? '');
+          renderIdentity(p);
 
-          // Progreso
-          const rawProgress = Number(p.progress?.progressPercentage);
-          const pct = Number.isFinite(rawProgress) ? Math.min(100, Math.max(0, Math.round(rawProgress))) : 0;
-          document.getElementById('dash-progress-label').textContent = pct + '%';
-          document.getElementById('dash-progress-bar').style.width = pct + '%';
+          renderProgress(p);
 
-          // Ingeniero
-          if (p.engineer_name) {
-            document.getElementById('dash-engineer-name').textContent = `Ing. ${String(p.engineer_name)} ${String(p.engineer_last_name || '')}`;
-            document.getElementById('dash-engineer-title').textContent = String(p.engineer_job_title || 'Ingeniero de Software Principal');
-            document.getElementById('dash-engineer-dept').textContent = String(p.engineer_department || 'Práctica de Arquitectura Web');
-            const safePhotoUrl = getSafeHttpUrl(p.engineer_photo_url);
-            if (safePhotoUrl) document.getElementById('dash-engineer-photo').src = safePhotoUrl;
-          }
+          renderEngineer(p, getSafeHttpUrl);
 
-          // Finanzas
-          const finTotal = p.quotation ? p.quotation.total_mxn : 0;
-          let finPaid = 0;
-          if (p.payments) {
-            p.payments.forEach(pay => { if (pay.status === 'PAID') finPaid += pay.total_mxn; });
-          }
-          const finBalance = Math.max(0, finTotal - finPaid);
-          document.getElementById('dash-fin-total').textContent = '$' + finTotal.toLocaleString('es-MX', { minimumFractionDigits: 2 }) + ' MXN';
-          document.getElementById('dash-fin-paid').textContent = '$' + finPaid.toLocaleString('es-MX', { minimumFractionDigits: 2 }) + ' MXN';
-          document.getElementById('dash-fin-balance').textContent = '$' + finBalance.toLocaleString('es-MX', { minimumFractionDigits: 2 }) + ' MXN';
+          renderFinance(p);
 
           // Timeline
           renderTimeline(p.timeline?.stages || []);
 
-          // Preentrega
-          const predeliveryBanner = document.getElementById('predelivery-banner');
-          if (p.state === 'PREDELIVERY' && p.preDelivery) {
-            predeliveryBanner.style.display = 'block';
-            const stagingLink = document.getElementById('btn-open-staging');
-            const safeStagingUrl = getSafeHttpUrl(p.preDelivery.staging_url);
-            stagingLink.href = safeStagingUrl || '#';
-            if (safeStagingUrl) {
-              stagingLink.removeAttribute('aria-disabled');
-            } else {
-              stagingLink.setAttribute('aria-disabled', 'true');
-            }
-          } else {
-            predeliveryBanner.style.display = 'none';
-          }
-
-          // Entrega Ready
-          const deliveryReadyBanner = document.getElementById('delivery-ready-banner');
-          if (p.state === 'DELIVERY_READY') {
-            deliveryReadyBanner.style.display = 'block';
-          } else {
-            deliveryReadyBanner.style.display = 'none';
-          }
+          renderDelivery(p, getSafeHttpUrl);
 
           // Tickets
           renderTickets(p.tickets || []);
@@ -401,43 +355,7 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
 
         function renderTimeline(stages) {
           const container = document.getElementById('timeline-container');
-          const stageNodes = (Array.isArray(stages) ? stages : []).map((stageData) => {
-            const stage = stageData || {};
-            const div = document.createElement('div');
-            div.style.flex = '1';
-            div.style.minWidth = '120px';
-            div.style.textAlign = 'center';
-            div.style.padding = '0.75rem';
-            div.style.borderRadius = 'var(--radius-sm)';
-
-            let icon = '○';
-            let color = 'var(--steel-soft)';
-            let bg = 'rgba(7, 9, 14, 0.6)';
-
-            if (stage.status === 'completed') {
-              icon = 'OK';
-              color = 'var(--success)';
-              bg = 'rgba(0, 229, 153, 0.08)';
-            } else if (stage.status === 'current') {
-              icon = '●';
-              color = 'var(--cyan)';
-              bg = 'rgba(52, 107, 241, 0.12)';
-            }
-
-            div.style.background = bg;
-            div.style.border = `1px solid ${stage.status === 'current' ? 'var(--cyan)' : 'var(--line-dark)'}`;
-
-            const iconElement = document.createElement('div');
-            iconElement.style.cssText = `font-size: 1.1rem; color: ${color}; font-weight: bold; margin-bottom: 0.2rem;`;
-            iconElement.textContent = icon;
-
-            const nameElement = document.createElement('div');
-            nameElement.style.cssText = `font-size: 0.82rem; color: ${color}; font-weight: 600;`;
-            nameElement.textContent = String(stage.name ?? '');
-
-            div.append(iconElement, nameElement);
-            return div;
-          });
+          const stageNodes = (Array.isArray(stages) ? stages : []).map(createStage);
           container.replaceChildren(...stageNodes);
         }
 
@@ -452,74 +370,17 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
             return;
           }
 
-          const ticketNodes = ticketList.map((ticketData) => {
-            const ticket = ticketData || {};
-            const ticketCard = document.createElement('div');
-            ticketCard.style.cssText = 'padding: 1.25rem; background: #07090E; border: 1px solid var(--line-dark); border-radius: var(--radius-sm); margin-bottom: 0.85rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;';
-
-            const ticketSummary = document.createElement('div');
-            const ticketMeta = document.createElement('div');
-            ticketMeta.style.cssText = 'display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;';
-
-            const ticketId = document.createElement('span');
-            ticketId.style.cssText = 'font-family: var(--f-mono); font-size: 0.75rem; color: var(--cyan);';
-            ticketId.textContent = String(ticket.id ?? '');
-
-            const severity = document.createElement('span');
-            severity.className = 'badge';
-            severity.style.cssText = `font-size: 0.65rem; background: ${ticket.severity === 'S1' ? 'rgba(255, 59, 92, 0.2)' : 'rgba(52, 107, 241, 0.15)'}; color: ${ticket.severity === 'S1' ? 'var(--danger)' : 'var(--cyan)'};`;
-            severity.textContent = String(ticket.severity ?? '');
-
-            const created = document.createElement('span');
-            created.style.cssText = 'font-size: 0.78rem; color: var(--steel-soft);';
-            const createdDate = new Date(ticket.created_at);
-            created.textContent = Number.isNaN(createdDate.getTime()) ? '' : createdDate.toLocaleDateString('es-MX');
-
-            const title = document.createElement('strong');
-            title.style.cssText = 'color: var(--paper); font-size: 0.92rem;';
-            title.textContent = String(ticket.title ?? '');
-
-            ticketMeta.append(ticketId, severity, created);
-            ticketSummary.append(ticketMeta, title);
-
-            const ticketActions = document.createElement('div');
-            ticketActions.style.cssText = 'display: flex; align-items: center; gap: 0.75rem;';
-
-            const status = document.createElement('span');
-            status.style.cssText = 'font-size: 0.82rem; color: var(--steel-light);';
-            status.appendChild(document.createTextNode('Estado: '));
-            const statusValue = document.createElement('strong');
-            statusValue.style.color = 'var(--paper)';
-            statusValue.textContent = String(ticket.client_facing_status ?? '');
-            status.appendChild(statusValue);
-            ticketActions.appendChild(status);
-
-            if (ticket.client_facing_status === 'Resuelto' && ticket.internal_status !== 'CLOSED') {
-              const confirmButton = document.createElement('button');
-              confirmButton.type = 'button';
-              confirmButton.className = 'btn btn-primary';
-              confirmButton.style.cssText = 'font-size: 0.75rem; padding: 0.35rem 0.75rem; background: var(--success); color: #06080C;';
-              confirmButton.textContent = 'Confirmar Problema Resuelto';
-              confirmButton.addEventListener('click', () => confirmResolved(String(ticket.id ?? '')));
-              ticketActions.appendChild(confirmButton);
-            }
-
-            ticketCard.append(ticketSummary, ticketActions);
-            return ticketCard;
-          });
+          const ticketNodes = ticketList.map(ticket => createTicket(ticket, confirmResolved));
           container.replaceChildren(...ticketNodes);
         }
 
         async function confirmResolved(ticketId) {
           try {
-            await fetch(getApiUrl(`/api/tickets/${encodeURIComponent(ticketId)}/confirm-resolved`), {
-              method: 'POST',
-              headers: { 'Authorization': `Bearer ${activeSessionToken}`, 'Content-Type': 'application/json' }
-            });
+            await postConfirmation(`/api/tickets/${encodeURIComponent(ticketId)}/confirm-resolved`);
             alert('¡Ticket cerrado formalmente a satisfacción!');
             if (currentProjectData) loadDashboard(currentProjectData.id);
           } catch (e) {
-            alert('Ticket cerrado con éxito.');
+            alert('No se confirmó la operación. Actualiza el portal y verifica el estado.');
           }
         }
 
@@ -527,57 +388,33 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
         document.getElementById('btn-approve-predelivery').addEventListener('click', async function() {
           if (!confirm('¿Confirmas la aprobación formal de la preentrega en staging? Se generará la orden de liquidación final.')) return;
           try {
-            await fetch(getApiUrl(`/api/predelivery/${encodeURIComponent(currentProjectData.id)}/approve`), {
-              method: 'POST',
-              headers: { 'Authorization': `Bearer ${activeSessionToken}` }
-            });
+            await postConfirmation(`/api/predelivery/${encodeURIComponent(currentProjectData.id)}/approve`);
             alert('¡Preentrega aprobada con éxito! Redirigiendo a orden de finiquito...');
             loadDashboard(currentProjectData.id);
           } catch (e) {
-            alert('Preentrega aprobada.');
+            alert('No se confirmó la operación. Actualiza el portal y verifica el estado.');
           }
         });
 
         document.getElementById('btn-confirm-reception').addEventListener('click', async function() {
           if (!confirm('¿Confirmas la recepción formal de todos los activos, código fuente y hosting? Se activará la garantía de 30 días.')) return;
           try {
-            await fetch(getApiUrl(`/api/delivery/${encodeURIComponent(currentProjectData.id)}/confirm`), {
-              method: 'POST',
-              headers: { 'Authorization': `Bearer ${activeSessionToken}` }
-            });
+            await postConfirmation(`/api/delivery/${encodeURIComponent(currentProjectData.id)}/confirm`);
             alert('¡Recepción confirmada y garantía técnica de 30 días activada!');
             loadDashboard(currentProjectData.id);
           } catch (e) {
-            alert('Recepción confirmada.');
+            alert('No se confirmó la operación. Actualiza el portal y verifica el estado.');
           }
         });
 
-        function loadDemoDashboard() {
-          renderDashboard({
-            id: 'GC-Q-2026-000042',
-            name: 'Plataforma Corporativa Living Glass',
-            business_name: 'Cliente Corporativo',
-            contact_name: 'Representante Autorizado',
-            state: 'DEVELOPMENT',
-            engineer_name: 'Alberto',
-            engineer_last_name: 'Castillo',
-            engineer_job_title: 'Director General & Ingeniero Líder',
-            engineer_department: 'Práctica de Arquitectura Web & Gobernanza',
-            progress: { progressPercentage: 60 },
-            timeline: {
-              stages: [
-                { name: 'Planeación', status: 'completed' },
-                { name: 'Desarrollo', status: 'current' },
-                { name: 'Pruebas', status: 'upcoming' },
-                { name: 'Preentrega', status: 'upcoming' },
-                { name: 'Entrega', status: 'upcoming' },
-                { name: 'Garantía', status: 'upcoming' }
-              ]
-            },
-            quotation: { total_mxn: 14964 },
-            payments: [{ total_mxn: 7482, status: 'PAID' }],
-            tickets: []
+        async function postConfirmation(path) {
+          const response = await fetch(getApiUrl(path), {
+            method: 'POST',
+            headers: activeSessionToken ? { Authorization: 'Bearer ' + activeSessionToken } : {}
           });
+          if (!response.ok || (await response.json()).success !== true) {
+            throw new Error('Confirmation unavailable');
+          }
         }
 
         // Manejador seguro para botón de staging
@@ -592,11 +429,16 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
           });
         }
 
-        // Si ya hay token activo, cargar dashboard directamente
-        if (activeSessionToken) {
-          loadDashboard('GC-Q-2026-000042');
+        // Consultar solo el proyecto solicitado mediante la cookie de sesión HttpOnly.
+        if (urlParams.get('project')) loadDashboard(urlParams.get('project'));
+
+        function showOtpForm(email) {
+          displayTargetEmail.innerText = email;
+          requestOtpForm.style.display = 'none';
+          verifyOtpForm.style.display = 'block';
         }
-      })();
+
+
     </script>
   </main>
 </BaseLayout>

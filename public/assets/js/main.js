@@ -1,6 +1,6 @@
+
 (function () {
   "use strict";
-
   // Mobile nav toggle
   var toggle = document.querySelector(".nav-toggle");
   var nav = document.querySelector(".main-nav");
@@ -21,8 +21,11 @@
     });
   }
 
+})();
 
 
+(function () {
+  "use strict";
   // Active nav link by pathname (clean URLs support)
   var currentPath = window.location.pathname.replace(/\/$/, "") || "/";
   document.querySelectorAll(".main-nav a[href]").forEach(function (a) {
@@ -31,7 +34,10 @@
       a.setAttribute("aria-current", "page");
     }
   });
+})();
 
+(function () {
+  "use strict";
   // Header scroll state with throttling
   var header = document.querySelector(".site-header");
   if (header) {
@@ -45,7 +51,10 @@
     window.addEventListener("scroll", checkScroll, { passive: true });
     checkScroll();
   }
+})();
 
+(function () {
+  "use strict";
   // Scroll reveal with subtle staggered hierarchy
   if ("IntersectionObserver" in window) {
     var reveals = document.querySelectorAll(".reveal");

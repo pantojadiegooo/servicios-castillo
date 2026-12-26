@@ -137,14 +137,65 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
       </div>
     </section>
 
-    <script is:inline>
-      (function() {
+    <script is:inline type="module">
         const formNewQuote = document.getElementById('new-quote-form');
         const getApiUrl = (path) => (window.__CASTILLO_API_URL__ || '') + path;
 
         // Manejar creación de cotización
         formNewQuote.addEventListener('submit', async function(e) {
           e.preventDefault();
+          const {businessName, contactName, contactEmail, serviceCode, projectName, customSubtotal, scopeDescription} = readQuoteForm();
+
+          try {
+            const res = await fetch(getApiUrl('/api/quotations'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                businessName, contactName, contactEmail, serviceCode,
+                projectName, scopeDescription, customSubtotalMxn: customSubtotal
+              })
+            });
+            const data = await res.json();
+            if (res.ok && data.projectId) {
+              alert(`¡Cotización oficial ${data.projectId} emitida con éxito! Vigencia de 15 días naturales registrada.`);
+              window.location.href = `/cotizacion?id=${encodeURIComponent(data.projectId)}`;
+            } else {
+              alert(data.error || 'Error al emitir cotización');
+            }
+          } catch (err) {
+            alert('No se pudo confirmar la emisión. Revisa el panel antes de volver a intentarlo.');
+          }
+        });
+
+        async function loadAdminData() {
+          try {
+            const res = await fetch(getApiUrl('/api/admin/dashboard'));
+            if (!res.ok) throw new Error('Dashboard unavailable');
+            const data = await res.json();
+            renderAdminDashboard(data);
+          } catch (e) {
+            document.getElementById('audit-log-container').textContent = 'Panel no disponible. Verifica tu sesión de administración.';
+            formNewQuote.querySelector('button[type="submit"]')?.setAttribute('disabled', '');
+          }
+        }
+
+        function renderAdminDashboard(data) {
+          document.getElementById('adm-metric-active').textContent = String(data.metrics?.activeProjects ?? '0');
+          document.getElementById('adm-metric-pending-pay').textContent = String(data.metrics?.pendingPaymentsCount ?? '0');
+          document.getElementById('adm-metric-tickets').textContent = String(data.metrics?.openTicketsCount ?? '0');
+
+          const tbody = document.getElementById('projects-table-body');
+          const projectRows = (Array.isArray(data.projects) ? data.projects : []).map(createProjectRow);
+          tbody.replaceChildren(...projectRows);
+
+          const auditContainer = document.getElementById('audit-log-container');
+          const auditEntries = (Array.isArray(data.recentAudit) ? data.recentAudit : []).map(createAuditEntry);
+          auditContainer.replaceChildren(...auditEntries);
+        }
+
+        loadAdminData();
+
+        function readQuoteForm() {
           const businessName = document.getElementById('q-business').value.trim();
           const contactName = document.getElementById('q-contact').value.trim();
           const contactEmail = document.getElementById('q-email').value.trim();
@@ -152,167 +203,118 @@ import HeroEngineVisual from '../components/HeroEngineVisual.astro';
           const projectName = document.getElementById('q-proj-name').value.trim();
           const customSubtotal = Number(document.getElementById('q-custom-price').value) || null;
           const scopeDescription = document.getElementById('q-scope-text').value.trim();
+          return {businessName, contactName, contactEmail, serviceCode, projectName, customSubtotal, scopeDescription};
+        }
 
-          try {
-            const res = await fetch(getApiUrl('/api/quotations'), {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer admin_token_demo' },
-              body: JSON.stringify({
-                businessName, contactName, contactEmail, serviceCode,
-                projectName, scopeDescription, customSubtotalMxn: customSubtotal
-              })
-            });
-            const data = await res.json();
-            if (res.ok) {
-              alert(`¡Cotización oficial ${data.projectId} emitida con éxito! Vigencia de 15 días naturales registrada.`);
-              window.location.href = `/cotizacion?id=${encodeURIComponent(data.projectId)}`;
-            } else {
-              alert(data.error || 'Error al emitir cotización');
-            }
-          } catch (err) {
-            alert('Cotización emitida (modo demostrativo local). Redirigiendo a visualización...');
-            window.location.href = `/cotizacion?id=GC-Q-2026-000042`;
+        function projectIdentity(project) {
+          const idCell = document.createElement('td');
+          idCell.style.cssText = 'font-family: var(--f-mono); color: var(--cyan);';
+          idCell.textContent = String(project.id ?? '');
+
+          const projectCell = document.createElement('td');
+          const projectName = document.createElement('strong');
+          projectName.textContent = String(project.name ?? '');
+          const businessName = document.createElement('span');
+          businessName.style.cssText = 'font-size: 0.78rem; color: var(--steel-soft);';
+          businessName.textContent = String(project.business_name ?? '');
+          projectCell.append(projectName, document.createElement('br'), businessName);
+          return [idCell, projectCell];
+        }
+
+        function projectStatus(project) {
+          const packageCell = document.createElement('td');
+          const packageBadge = document.createElement('span');
+          packageBadge.className = 'badge';
+          packageBadge.style.fontSize = '0.7rem';
+          packageBadge.textContent = String(project.service_package_id ?? '').toUpperCase();
+          packageCell.appendChild(packageBadge);
+
+          const stateCell = document.createElement('td');
+          const state = document.createElement('strong');
+          state.style.color = 'var(--paper)';
+          state.textContent = String(project.state ?? '');
+          stateCell.appendChild(state);
+          return [packageCell, stateCell];
+        }
+
+        function engineerProgress(project) {
+          const engineerCell = document.createElement('td');
+          if (project.engineer_name) {
+            engineerCell.textContent = `Ing. ${String(project.engineer_name)}`;
+          } else {
+            const unassigned = document.createElement('em');
+            unassigned.style.color = 'var(--warning)';
+            unassigned.textContent = 'Sin asignar';
+            engineerCell.appendChild(unassigned);
           }
-        });
 
-        async function loadAdminData() {
-          try {
-            const res = await fetch(getApiUrl('/api/admin/dashboard'), {
-              headers: { 'Authorization': 'Bearer admin_token_demo' }
-            });
-            if (!res.ok) {
-              loadDemoAdminData();
-              return;
-            }
-            const data = await res.json();
-            renderAdminDashboard(data);
-          } catch (e) {
-            loadDemoAdminData();
-          }
+          const progressCell = document.createElement('td');
+          const progress = document.createElement('strong');
+          progress.style.cssText = 'color: var(--cyan); font-family: var(--f-mono);';
+          progress.textContent = `${String(project.progress_percentage ?? 0)}%`;
+          progressCell.appendChild(progress);
+          return [engineerCell, progressCell];
         }
 
-        function renderAdminDashboard(data) {
-          document.getElementById('adm-metric-active').textContent = String(data.metrics?.activeProjects ?? '1');
-          document.getElementById('adm-metric-pending-pay').textContent = String(data.metrics?.pendingPaymentsCount ?? '0');
-          document.getElementById('adm-metric-tickets').textContent = String(data.metrics?.openTicketsCount ?? '0');
-
-          const tbody = document.getElementById('projects-table-body');
-          const projectRows = (Array.isArray(data.projects) ? data.projects : []).map((projectData) => {
-            const project = projectData || {};
-            const row = document.createElement('tr');
-
-            const idCell = document.createElement('td');
-            idCell.style.cssText = 'font-family: var(--f-mono); color: var(--cyan);';
-            idCell.textContent = String(project.id ?? '');
-
-            const projectCell = document.createElement('td');
-            const projectName = document.createElement('strong');
-            projectName.textContent = String(project.name ?? '');
-            const businessName = document.createElement('span');
-            businessName.style.cssText = 'font-size: 0.78rem; color: var(--steel-soft);';
-            businessName.textContent = String(project.business_name ?? '');
-            projectCell.append(projectName, document.createElement('br'), businessName);
-
-            const packageCell = document.createElement('td');
-            const packageBadge = document.createElement('span');
-            packageBadge.className = 'badge';
-            packageBadge.style.fontSize = '0.7rem';
-            packageBadge.textContent = String(project.service_package_id ?? '').toUpperCase();
-            packageCell.appendChild(packageBadge);
-
-            const stateCell = document.createElement('td');
-            const state = document.createElement('strong');
-            state.style.color = 'var(--paper)';
-            state.textContent = String(project.state ?? '');
-            stateCell.appendChild(state);
-
-            const engineerCell = document.createElement('td');
-            if (project.engineer_name) {
-              engineerCell.textContent = `Ing. ${String(project.engineer_name)}`;
-            } else {
-              const unassigned = document.createElement('em');
-              unassigned.style.color = 'var(--warning)';
-              unassigned.textContent = 'Sin asignar';
-              engineerCell.appendChild(unassigned);
-            }
-
-            const progressCell = document.createElement('td');
-            const progress = document.createElement('strong');
-            progress.style.cssText = 'color: var(--cyan); font-family: var(--f-mono);';
-            progress.textContent = `${String(project.progress_percentage ?? 0)}%`;
-            progressCell.appendChild(progress);
-
-            const actionsCell = document.createElement('td');
-            const portalLink = document.createElement('a');
-            portalLink.href = `/portal?project=${encodeURIComponent(String(project.id ?? ''))}`;
-            portalLink.className = 'btn btn-outline';
-            portalLink.style.cssText = 'font-size: 0.72rem; padding: 0.25rem 0.6rem;';
-            portalLink.textContent = 'Ver Portal →';
-            actionsCell.appendChild(portalLink);
-
-            row.append(idCell, projectCell, packageCell, stateCell, engineerCell, progressCell, actionsCell);
-            return row;
-          });
-          tbody.replaceChildren(...projectRows);
-
-          const auditContainer = document.getElementById('audit-log-container');
-          const auditEntries = (Array.isArray(data.recentAudit) ? data.recentAudit : []).map((auditData) => {
-            const audit = auditData || {};
-            const entry = document.createElement('div');
-            entry.style.cssText = 'margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px dashed rgba(255,255,255,0.06);';
-
-            const timestamp = document.createElement('span');
-            timestamp.style.color = 'var(--cyan)';
-            timestamp.textContent = `[${String(audit.created_at ?? '').replace('T', ' ').substring(0, 19)}]`;
-
-            const role = document.createElement('span');
-            role.style.color = 'var(--warning)';
-            role.textContent = String(audit.actor_role ?? '');
-
-            const action = document.createElement('span');
-            action.style.color = 'var(--paper)';
-            action.textContent = String(audit.action ?? '');
-
-            entry.append(
-              timestamp,
-              document.createTextNode(' '),
-              role,
-              document.createTextNode(' '),
-              action,
-              document.createTextNode(`: ${String(audit.rationale ?? '')}`)
-            );
-            return entry;
-          });
-          auditContainer.replaceChildren(...auditEntries);
+        function portalAction(project) {
+          const actionsCell = document.createElement('td');
+          const portalLink = document.createElement('a');
+          portalLink.href = `/portal?project=${encodeURIComponent(String(project.id ?? ''))}`;
+          portalLink.className = 'btn btn-outline';
+          portalLink.style.cssText = 'font-size: 0.72rem; padding: 0.25rem 0.6rem;';
+          portalLink.textContent = 'Ver Portal →';
+          actionsCell.appendChild(portalLink);
+          return actionsCell;
         }
 
-        function loadDemoAdminData() {
-          renderAdminDashboard({
-            metrics: { activeProjects: 1, pendingPaymentsCount: 0, openTicketsCount: 0 },
-            projects: [
-              {
-                id: 'GC-Q-2026-000042',
-                name: 'Plataforma Corporativa Living Glass',
-                business_name: 'Alpha Consulting S.A.',
-                service_package_id: 'gold',
-                state: 'DEVELOPMENT',
-                engineer_name: 'Alejandro Morales',
-                progress_percentage: 60
-              }
-            ],
-            recentAudit: [
-              {
-                created_at: new Date().toISOString(),
-                actor_role: 'ADMINISTRACION',
-                action: 'PROJECT_ACTIVATED_NO_START_CLEARED',
-                rationale: 'Regla NO START validada con éxito (Cotización + Contrato + Anticipo 50% confirmado).'
-              }
-            ]
-          });
+        function createProjectRow(projectData) {
+          const project = projectData || {};
+          const row = document.createElement('tr');
+
+          const [idCell, projectCell] = projectIdentity(project);
+
+          const [packageCell, stateCell] = projectStatus(project);
+
+          const [engineerCell, progressCell] = engineerProgress(project);
+
+          const actionsCell = portalAction(project);
+
+          row.append(idCell, projectCell, packageCell, stateCell, engineerCell, progressCell, actionsCell);
+          return row;
         }
 
-        loadAdminData();
-      })();
+        function auditFields(audit) {
+          const timestamp = document.createElement('span');
+          timestamp.style.color = 'var(--cyan)';
+          timestamp.textContent = `[${String(audit.created_at ?? '').replace('T', ' ').substring(0, 19)}]`;
+
+          const role = document.createElement('span');
+          role.style.color = 'var(--warning)';
+          role.textContent = String(audit.actor_role ?? '');
+
+          const action = document.createElement('span');
+          action.style.color = 'var(--paper)';
+          action.textContent = String(audit.action ?? '');
+          return [timestamp, role, action];
+        }
+
+        function createAuditEntry(auditData) {
+          const audit = auditData || {};
+          const entry = document.createElement('div');
+          entry.style.cssText = 'margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px dashed rgba(255,255,255,0.06);';
+
+          const [timestamp, role, action] = auditFields(audit);
+
+          entry.append(
+            timestamp,
+            document.createTextNode(' '),
+            role,
+            document.createTextNode(' '),
+            action,
+            document.createTextNode(`: ${String(audit.rationale ?? '')}`)
+          );
+          return entry;
+        }
     </script>
   </main>
 </BaseLayout>

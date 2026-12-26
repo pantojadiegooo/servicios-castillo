@@ -134,12 +134,11 @@
 </style>
 
 
-<script is:inline>
-  (function() {
-    var banner = document.getElementById('gc-consent-banner');
-    var btnAccept = document.getElementById('gc-consent-accept');
-    var btnReject = document.getElementById('gc-consent-reject');
-    var btnReopen = document.getElementById('btn-reopen-consent');
+<script is:inline type="module">
+    const banner = document.getElementById('gc-consent-banner');
+    const btnAccept = document.getElementById('gc-consent-accept');
+    const btnReject = document.getElementById('gc-consent-reject');
+    const btnReopen = document.getElementById('btn-reopen-consent');
 
     function applyConsent(state) {
       if (typeof window.gtag === 'function') {
@@ -202,5 +201,4 @@
         }
       });
     }
-  })();
 </script>
